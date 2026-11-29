@@ -1,0 +1,8 @@
+<div class="col-12"><label class="form-label mb-0">Name</label><input name="name" class="form-control form-control-sm" value="{{ $plan->name }}" required></div>
+<div class="col-6"><label class="form-label mb-0">Price (RWF)</label><input type="number" name="price" class="form-control form-control-sm" value="{{ $plan->price ? (int) $plan->price : '' }}" required></div>
+<div class="col-6"><label class="form-label mb-0">Duration (days)</label><input type="number" name="duration_days" class="form-control form-control-sm" value="{{ $plan->duration_days }}" required></div>
+<div class="col-4"><label class="form-label mb-0">Listings</label><input type="number" name="max_listings" class="form-control form-control-sm" value="{{ $plan->max_listings }}" required></div>
+<div class="col-4"><label class="form-label mb-0">Team</label><input type="number" name="max_subcontractors" class="form-control form-control-sm" value="{{ $plan->max_subcontractors }}" required></div>
+<div class="col-4"><label class="form-label mb-0">Terra fee %</label><input type="number" step="0.5" name="platform_fee" class="form-control form-control-sm" value="{{ $plan->platform_fee }}" required></div>
+<div class="col-12"><label class="form-label mb-0">Features (one per line)</label><textarea name="features" rows="3" class="form-control form-control-sm">{{ $plan->features }}</textarea></div>
+<div class="col-12"><div class="form-check"><input type="checkbox" class="form-check-input" name="is_active" value="1" id="act{{ $plan->id ?? 'new' }}" @checked($plan->is_active)><label class="form-check-label" for="act{{ $plan->id ?? 'new' }}">Available for sign-up</label></div></div>
