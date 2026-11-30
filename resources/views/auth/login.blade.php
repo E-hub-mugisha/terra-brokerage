@@ -23,15 +23,4 @@
     <div class="form-check mb-4"><input class="form-check-input" type="checkbox" name="remember" id="remember"><label class="form-check-label" for="remember">Keep me signed in</label></div>
     <button class="btn btn-primary btn-lg w-100">Sign in</button>
 </form>
-
-@if (app()->environment('local'))
-<div class="card bg-surface mt-4"><div class="card-body small">
-    <div class="fw-semibold mb-2"><i class="bi bi-key me-1"></i> Demo accounts (password: <code>password</code>)</div>
-    <div class="d-grid gap-1">
-        @foreach (['admin@terra.rw' => 'Admin', 'agent@terra.rw' => 'Agent', 'partner@terra.rw' => 'Independent Partner', 'client@terra.rw' => 'Client'] as $em => $r)
-            <button type="button" class="btn btn-sm btn-light text-start" onclick="document.querySelector('[name=email]').value='{{ $em }}';document.querySelector('[name=password]').value='password'"><strong>{{ $r }}</strong> — {{ $em }}</button>
-        @endforeach
-    </div>
-</div></div>
-@endif
 @endsection
