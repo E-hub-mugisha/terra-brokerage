@@ -37,10 +37,12 @@ class DatabaseSeeder extends Seeder
         // ---- Plans ----
         $starter = SubscriptionPlan::create(['name' => 'Starter', 'slug' => 'starter', 'price' => 50000, 'duration_days' => 30, 'max_listings' => 10, 'max_subcontractors' => 2, 'platform_fee' => 25, 'features' => "Partner dashboard\nLead tracking\nEmail support"]);
         $pro = SubscriptionPlan::create(['name' => 'Professional', 'slug' => 'professional', 'price' => 120000, 'duration_days' => 30, 'max_listings' => 40, 'max_subcontractors' => 8, 'platform_fee' => 20, 'features' => "Everything in Starter\nFeatured listing requests\nPerformance analytics\nPriority support"]);
+        $solo = SubscriptionPlan::create(['name' => 'Solo Agent', 'slug' => 'solo-agent', 'audience' => 'agent', 'price' => 30000, 'duration_days' => 30, 'max_listings' => 15, 'max_subcontractors' => 0, 'platform_fee' => 20, 'features' => "Your own agent room\nListings go live instantly\nOwn leads, clients & deals\nKeep 80% of commission"]);
         SubscriptionPlan::create(['name' => 'Enterprise', 'slug' => 'enterprise', 'price' => 1200000, 'duration_days' => 365, 'max_listings' => 250, 'max_subcontractors' => 40, 'platform_fee' => 15, 'features' => "Everything in Professional\nAnnual billing (2 months free)\nDedicated account manager\nCustom branding on listings"]);
 
         // ---- Users ----
-        $admin = $mk(['name' => 'Terra Admin', 'email' => 'admin@terra.rw', 'role' => 'admin', 'phone' => '+250 788 100 100', 'commission_rate' => 0]);
+        $admin = $mk(['name' => 'Terra Admin', 'email' => 'admin@terra.rw', 'role' => 'admin', 'is_super_admin' => true, 'phone' => '+250 788 100 100', 'commission_rate' => 0]);
+        $mk(['name' => 'Operations Admin', 'email' => 'ops@terra.rw', 'role' => 'admin', 'phone' => '+250 788 100 200', 'commission_rate' => 0]);
 
         $agentsData = [
             ['Aline Uwase', 'agent@terra.rw', 'Residential sales', 'Gasabo', 45],
@@ -54,7 +56,7 @@ class DatabaseSeeder extends Seeder
             'bio' => "{$a[0]} has helped hundreds of families find homes in {$a[3]} and specialises in ".strtolower($a[2]).'.',
         ]));
 
-        $partner = $mk(['name' => 'Jean Claude Niyonzima', 'email' => 'partner@terra.rw', 'role' => 'partner', 'phone' => '+250 788 300 300',
+        $partner = $mk(['name' => 'Jean Claude Niyonzima', 'email' => 'partner@terra.rw', 'role' => 'partner', 'auto_publish' => true, 'phone' => '+250 788 300 300',
             'company_name' => 'Ikaze Realty', 'specialization' => 'Residential & land', 'location' => 'Musanze', 'commission_rate' => 100,
             'bio' => 'Ikaze Realty is an independent brokerage serving the Northern Province, operating on the Terra platform.']);
         $partner->subscriptions()->create(['subscription_plan_id' => $pro->id, 'amount' => $pro->price, 'status' => 'active', 'starts_at' => now()->subDays(10), 'ends_at' => now()->addDays(20), 'payment_reference' => 'MP2611150042']);
@@ -65,10 +67,16 @@ class DatabaseSeeder extends Seeder
             'phone' => '+250 788 31'.$i.' 310', 'specialization' => 'Residential', 'location' => 'Musanze', 'commission_rate' => 50,
         ]));
 
-        $partner2 = $mk(['name' => 'Sandrine Keza', 'email' => 'sandrine@urugo.rw', 'role' => 'partner', 'phone' => '+250 788 400 400', 'company_name' => 'Urugo Homes', 'location' => 'Rubavu', 'commission_rate' => 100]);
+        $partner2 = $mk(['name' => 'Sandrine Keza', 'email' => 'sandrine@urugo.rw', 'role' => 'partner', 'auto_publish' => true, 'phone' => '+250 788 400 400', 'company_name' => 'Urugo Homes', 'location' => 'Rubavu', 'commission_rate' => 100]);
         $partner2->subscriptions()->create(['subscription_plan_id' => $starter->id, 'amount' => $starter->price, 'status' => 'active', 'starts_at' => now()->subDays(5), 'ends_at' => now()->addDays(25), 'payment_reference' => 'BK-778812']);
-        $pending = $mk(['name' => 'Fabrice Iradukunda', 'email' => 'fabrice@newpartner.rw', 'role' => 'partner', 'phone' => '+250 788 500 500', 'company_name' => 'Nyota Properties', 'status' => 'pending', 'commission_rate' => 100]);
+        $pending = $mk(['name' => 'Fabrice Iradukunda', 'email' => 'fabrice@newpartner.rw', 'role' => 'partner', 'auto_publish' => true, 'phone' => '+250 788 500 500', 'company_name' => 'Nyota Properties', 'status' => 'pending', 'commission_rate' => 100]);
         $pending->subscriptions()->create(['subscription_plan_id' => $starter->id, 'amount' => $starter->price, 'status' => 'pending', 'payment_reference' => 'MP2611240077']);
+
+        // Independent (self-employed) agent on the Solo Agent plan
+        $indie = $mk(['name' => 'Bosco Hakizimana', 'email' => 'bosco@independent.rw', 'role' => 'agent', 'is_independent' => true, 'auto_publish' => true,
+            'phone' => '+250 788 700 700', 'specialization' => 'Apartments & rentals', 'location' => 'Kicukiro', 'commission_rate' => 100, 'license_no' => 'RRA-AG-2001',
+            'bio' => 'Self-employed agent helping young professionals find apartments in Kicukiro.']);
+        $indie->subscriptions()->create(['subscription_plan_id' => $solo->id, 'amount' => $solo->price, 'status' => 'active', 'starts_at' => now()->subDays(3), 'ends_at' => now()->addDays(27), 'payment_reference' => 'MP2612010009']);
 
         $clientNames = ['Claudine Mutoni', 'Kevin Ndayisaba', 'Sarah Johnson', 'Emmanuel Rukundo', 'Alice Umutoni', 'David Kamanzi', 'Ange Isimbi', 'Michael Okafor', 'Yvonne Uwera'];
         $client = $mk(['name' => 'Moses Gatera', 'email' => 'client@terra.rw', 'role' => 'client', 'phone' => '+250 788 600 600', 'commission_rate' => 0]);

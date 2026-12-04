@@ -20,7 +20,7 @@ class LeadController extends Controller
             ->when($request->agent, fn ($q, $v) => $q->where('assigned_to', $v))
             ->latest()->paginate(20)->withQueryString();
 
-        $agents = User::role('agent')->active()->whereNull('partner_id')
+        $agents = User::inHouseAgents()->active()
             ->withCount(['assignedLeads as open_leads' => fn ($q) => $q->whereNotIn('status', ['won', 'lost'])])->orderBy('name')->get();
 
         return view('admin.leads', [
@@ -52,7 +52,7 @@ class LeadController extends Controller
     /** Round-robin: each unassigned Terra lead goes to the in-house agent with the fewest open leads. */
     public function autoAssign()
     {
-        $agents = User::role('agent')->active()->whereNull('partner_id')
+        $agents = User::inHouseAgents()->active()
             ->withCount(['assignedLeads as load' => fn ($q) => $q->whereNotIn('status', ['won', 'lost'])])->get()
             ->mapWithKeys(fn ($a) => [$a->id => $a->load])->all();
 

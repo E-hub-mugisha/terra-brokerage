@@ -21,12 +21,13 @@
             ],
         ],
         'agent' => [
-            'room' => $user->isSubcontractor() ? 'Agents Room · '.$user->partner?->company_name : 'Agents Room',
+            'room' => $user->isSubcontractor() ? 'Agents Room · '.$user->partner?->company_name : ($user->isIndependentAgent() ? 'Independent Agent Room' : 'Agents Room'),
             'items' => [
                 ['Overview', null, null],
                 ['Dashboard', 'agent.dashboard', 'speedometer2'],
                 ['Performance', 'agent.performance', 'graph-up-arrow'],
                 ['Messages', 'messages.index', 'chat-left-text'],
+                ['Subscription', 'agent.subscription', 'patch-check', $user->isIndependentAgent()],
                 ['Sales', null, null],
                 ['Pipeline Board', 'crm.board', 'kanban'],
                 ['Leads', 'agent.leads.index', 'funnel'],
@@ -63,7 +64,7 @@
             ],
         ],
         'admin' => [
-            'room' => 'Admin Dashboard',
+            'room' => $user->isSuperAdmin() ? 'Super Admin' : 'Admin Dashboard',
             'items' => [
                 ['Overview', null, null],
                 ['Dashboard', 'admin.dashboard', 'speedometer2'],
@@ -80,12 +81,16 @@
                 ['Transactions', 'admin.transactions.index', 'arrow-left-right'],
                 ['Finance', null, null],
                 ['Financial Management', 'admin.finance', 'cash-stack'],
-                ['Partner Subscriptions', 'admin.subscriptions.index', 'patch-check'],
-                ['System', null, null],
-                ['System Settings', 'admin.settings', 'gear'],
+                ['Subscriptions', 'admin.subscriptions.index', 'patch-check'],
+                ['Subscription Plans', 'admin.plans.index', 'layers', $user->isSuperAdmin()],
+                ['System', null, null, $user->isSuperAdmin()],
+                ['System Settings', 'admin.settings', 'gear', $user->isSuperAdmin()],
             ],
         ],
     ][$user->role ?? 'client'];
+    // 4th item element: optional visibility condition (e.g. super admin only).
+    $menus['items'] = array_values(array_filter($menus['items'], fn ($i) => $i[3] ?? true));
+    $impersonating = session()->has('impersonator_id');
 
     $badges = [];
     if ($user->isAdmin()) {
@@ -150,6 +155,13 @@
 <div class="sidebar-backdrop" data-sidebar-toggle></div>
 
 <div class="portal-main">
+    @if ($impersonating)
+        <div class="alert alert-warning rounded-0 mb-0 py-2 d-flex align-items-center gap-2 small">
+            <i class="bi bi-incognito fs-5"></i>
+            <span class="me-auto">You are signed in as <strong>{{ $user->name }}</strong> ({{ label($user->role) }}). Everything you do is done as this user.</span>
+            <form method="POST" action="{{ route('impersonate.leave') }}">@csrf<button class="btn btn-sm btn-dark"><i class="bi bi-box-arrow-left"></i> Back to super admin</button></form>
+        </div>
+    @endif
     <header class="topbar d-flex align-items-center gap-2">
         <button class="btn btn-light icon-btn d-lg-none" data-sidebar-toggle aria-label="Open menu" aria-controls="portalSidebar"><i class="bi bi-list fs-5"></i></button>
         <button type="button" class="cmdk-trigger" data-cmdk-open aria-label="Search (Ctrl+K)">

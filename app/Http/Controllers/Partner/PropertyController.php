@@ -19,12 +19,12 @@ class PropertyController extends Controller
             ->filter($request->only('q', 'status', 'type', 'purpose'))
             ->latest()->paginate(12)->withQueryString();
 
-        return view('shared.properties-index', ['properties' => $properties, 'quota' => $this->quota($partner)]);
+        return view('shared.properties-index', ['properties' => $properties, 'quota' => $partner->listingQuota()]);
     }
 
     public function create(Request $request)
     {
-        $quota = $this->quota($request->user());
+        $quota = $request->user()->listingQuota();
         if ($quota['used'] >= $quota['max']) {
             return redirect()->route('partner.properties.index')->with('error', 'You have reached your plan listing limit. Upgrade your subscription to add more.');
         }
@@ -38,16 +38,16 @@ class PropertyController extends Controller
     public function store(Request $request)
     {
         $partner = $request->user();
-        $quota = $this->quota($partner);
+        $quota = $partner->listingQuota();
         abort_if($quota['used'] >= $quota['max'], 422, 'Listing limit reached.');
 
-        $this->service->save($request, new Property, [
+        $property = new Property;
+        $this->service->save($request, $property, [
             'partner_id' => $partner->id,
             'agent_id' => $this->resolveAgent($request),
-            'status' => $request->boolean('draft') ? 'draft' : 'pending',
-        ]);
+        ] + $this->service->statusFor($request, $property));
 
-        return redirect()->route('partner.properties.index')->with('success', 'Property submitted to Terra for approval.');
+        return redirect()->route('partner.properties.index')->with('success', self::savedMessage($property->status));
     }
 
     public function edit(Request $request, Property $property)
@@ -60,10 +60,9 @@ class PropertyController extends Controller
     public function update(Request $request, Property $property)
     {
         abort_unless($property->partner_id === $request->user()->id, 403);
-        $status = $request->boolean('draft') ? 'draft' : (in_array($property->status, ['sold', 'rented']) ? $property->status : 'pending');
-        $this->service->save($request, $property, ['status' => $status, 'agent_id' => $this->resolveAgent($request)]);
+        $this->service->save($request, $property, ['agent_id' => $this->resolveAgent($request)] + $this->service->statusFor($request, $property));
 
-        return redirect()->route('partner.properties.index')->with('success', 'Property updated and sent for re-approval.');
+        return redirect()->route('partner.properties.index')->with('success', self::savedMessage($property->status));
     }
 
     public function destroy(Request $request, Property $property)
@@ -83,14 +82,14 @@ class PropertyController extends Controller
         return $id && $request->user()->subcontractors()->whereKey($id)->exists() ? $id : $request->user()->id;
     }
 
-    public static function quota($partner): array
+    /** Flash message describing where a saved listing ended up. */
+    public static function savedMessage(string $status): string
     {
-        $plan = $partner->activeSubscription?->plan;
-
-        return [
-            'plan' => $plan?->name ?? 'No',
-            'max' => $plan?->max_listings ?? 0,
-            'used' => $partner->partnerProperties()->whereIn('status', ['approved', 'pending'])->count(),
-        ];
+        return match ($status) {
+            'approved' => 'Property saved and live on the marketplace.',
+            'pending' => 'Property saved and sent to Terra for approval.',
+            'draft' => 'Draft saved.',
+            default => 'Property saved.',
+        };
     }
 }

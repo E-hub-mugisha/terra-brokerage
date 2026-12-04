@@ -13,7 +13,7 @@ class User extends Authenticatable
     public const ROLES = ['admin', 'agent', 'partner', 'client'];
 
     protected $fillable = [
-        'name', 'email', 'password', 'role', 'phone', 'avatar', 'status', 'partner_id', 'company_name',
+        'name', 'email', 'password', 'role', 'is_super_admin', 'is_independent', 'auto_publish', 'phone', 'avatar', 'status', 'partner_id', 'company_name',
         'license_no', 'specialization', 'location', 'bio', 'commission_rate', 'last_login_at',
     ];
 
@@ -29,6 +29,9 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'commission_rate' => 'decimal:2',
+            'is_super_admin' => 'boolean',
+            'is_independent' => 'boolean',
+            'auto_publish' => 'boolean',
         ];
     }
 
@@ -38,8 +41,47 @@ class User extends Authenticatable
     public function isPartner(): bool { return $this->role === 'partner'; }
     public function isClient(): bool { return $this->role === 'client'; }
 
+    /** The admin who controls everything: admin accounts, plans, settings, impersonation. */
+    public function isSuperAdmin(): bool { return $this->isAdmin() && $this->is_super_admin; }
+
     /** Agent working under an independent partner (subcontractor). */
     public function isSubcontractor(): bool { return $this->isAgent() && $this->partner_id !== null; }
+
+    /** Solo agent running their own business on a Terra subscription (not staff, no partner). */
+    public function isIndependentAgent(): bool { return $this->isAgent() && $this->partner_id === null && $this->is_independent; }
+
+    /** In-house Terra agent who receives leads from Terra. */
+    public function isInHouseAgent(): bool { return $this->isAgent() && $this->partner_id === null && ! $this->is_independent; }
+
+    /** Self-operating account that pays a subscription: independent partner or independent agent. */
+    public function isOperator(): bool { return $this->isPartner() || $this->isIndependentAgent(); }
+
+    /** Which plans this operator can buy. */
+    public function planAudience(): ?string { return $this->isPartner() ? 'partner' : ($this->isIndependentAgent() ? 'agent' : null); }
+
+    /** Operator whose listings go live immediately (super admin can revoke at any time). */
+    public function canAutoPublish(): bool { return $this->isOperator() && $this->auto_publish && $this->status === 'active'; }
+
+    /** Listings this operator owns (counts against the plan quota). */
+    public function ownedProperties()
+    {
+        return $this->isPartner() ? $this->partnerProperties() : $this->agentProperties();
+    }
+
+    /** Plan listing quota for operators. */
+    public function listingQuota(): array
+    {
+        $plan = $this->activeSubscription?->plan;
+
+        return [
+            'plan' => $plan?->name ?? 'No',
+            'max' => $plan?->max_listings ?? 0,
+            'used' => $this->ownedProperties()->whereIn('status', ['approved', 'pending'])->count(),
+        ];
+    }
+
+    /** Route-name prefix for this user's room (admin, agent, partner, client). */
+    public function roomPrefix(): string { return $this->role ?? 'client'; }
 
     public function dashboardRoute(): string
     {
@@ -112,6 +154,8 @@ class User extends Authenticatable
 
     public function scopeRole($q, string $role) { return $q->where('role', $role); }
     public function scopeActive($q) { return $q->where('status', 'active'); }
+    /** Terra staff agents (exclude subcontractors and independent agents). */
+    public function scopeInHouseAgents($q) { return $q->where('role', 'agent')->whereNull('partner_id')->where('is_independent', false); }
 
     public function hasSaved(Property $property): bool
     {

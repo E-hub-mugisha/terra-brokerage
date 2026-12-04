@@ -22,9 +22,19 @@ class RoleMiddleware
             return redirect()->route('login')->withErrors(['email' => 'Your account has been suspended. Contact Terra support.']);
         }
 
-        // Partners whose subscription is not active can only see their subscription page.
-        if ($user->isPartner() && $user->status !== 'active' && ! $request->routeIs('partner.subscription*')) {
-            return redirect()->route('partner.subscription')->with('warning', 'Your partner subscription is awaiting activation.');
+        // Operators (partners, independent agents) whose subscription is not active can only see their subscription page.
+        // An operator whose subscription has run out drops back to pending until they renew.
+        if ($user->isOperator() && $user->status === 'active') {
+            $sub = $user->activeSubscription;
+            if (! $sub || ($sub->ends_at && $sub->ends_at->lt(today()))) {
+                $sub?->update(['status' => 'expired']);
+                $user->update(['status' => 'pending']);
+            }
+        }
+
+        $subscriptionRoute = $user->roomPrefix().'.subscription';
+        if ($user->isOperator() && $user->status !== 'active' && ! $request->routeIs($subscriptionRoute.'*')) {
+            return redirect()->route($subscriptionRoute)->with('warning', 'Your subscription is awaiting activation.');
         }
 
         return $next($request);

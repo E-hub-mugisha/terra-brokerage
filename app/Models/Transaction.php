@@ -78,6 +78,7 @@ class Transaction extends Model
      *  - In-house deal: agent earns their commission_rate % of the pool; Terra keeps the rest.
      *  - Partner deal: Terra keeps the plan's platform fee %; the partner gets the remainder.
      *    If a subcontractor closed it, they earn their commission_rate % of the partner's share.
+     *  - Independent-agent deal: Terra keeps the agent's plan platform fee %; the agent gets the remainder.
      *  - A referral partner (lead referred_by) earns the referral % setting from Terra's share.
      */
     public function generateCommissions(): void
@@ -96,6 +97,10 @@ class Transaction extends Model
                 $rows[] = ['user_id' => $this->agent_id, 'beneficiary' => 'agent', 'rate' => $this->agent->commission_rate, 'amount' => $agentAmt];
             }
             $rows[] = ['user_id' => $this->partner_id, 'beneficiary' => 'partner', 'rate' => 100 - $fee, 'amount' => $partnerPool - $agentAmt];
+        } elseif ($this->agent?->isIndependentAgent()) {
+            $fee = (float) ($this->agent->activeSubscription?->plan?->platform_fee ?? Setting::get('partner_platform_fee', 20));
+            $companyAmt = $pool * $fee / 100;
+            $rows[] = ['user_id' => $this->agent_id, 'beneficiary' => 'agent', 'rate' => 100 - $fee, 'amount' => $pool - $companyAmt];
         } else {
             $agentRate = (float) ($this->agent?->commission_rate ?? 0);
             $agentAmt = $pool * $agentRate / 100;

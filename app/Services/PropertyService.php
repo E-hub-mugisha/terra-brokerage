@@ -48,6 +48,26 @@ class PropertyService
         ];
     }
 
+    /**
+     * Status attributes for a listing saved by an agent or operator:
+     * draft, kept sold/rented, live immediately for auto-publishing operators, otherwise pending review.
+     */
+    public function statusFor(Request $request, Property $property): array
+    {
+        if ($request->boolean('draft')) {
+            return ['status' => 'draft'];
+        }
+        if (in_array($property->status, ['sold', 'rented'], true)) {
+            return ['status' => $property->status];
+        }
+        $user = $request->user();
+        if ($user->canAutoPublish()) {
+            return ['status' => 'approved', 'approved_by' => $user->id, 'approved_at' => $property->approved_at ?? now(), 'rejection_reason' => null];
+        }
+
+        return ['status' => 'pending'];
+    }
+
     /** Validate + persist a property with its owner and images. */
     public function save(Request $request, Property $property, array $extra = []): Property
     {

@@ -134,6 +134,7 @@ class PlatformSmokeTest extends TestCase
     public function test_partner_submission_goes_through_admin_approval_and_crm(): void
     {
         $partner = $this->user('partner@terra.rw');
+        $partner->update(['auto_publish' => false]); // super admin revoked self-publishing
         $admin = $this->user('admin@terra.rw');
 
         $this->actingAs($partner)->post('/partner/properties', [
@@ -158,7 +159,7 @@ class PlatformSmokeTest extends TestCase
         $this->assertSame(0, Lead::whereNull('assigned_to')->whereNull('partner_id')->count());
 
         $sub = Subscription::where('status', 'pending')->firstOrFail();
-        $this->actingAs($admin)->patch("/admin/subscriptions/{$sub->id}", ['action' => 'activate'])->assertRedirect();
+        $this->actingAs($admin)->patch("/admin/subscriptions/{$sub->id}/status", ['action' => 'activate'])->assertRedirect();
         $this->assertSame('active', $sub->user->fresh()->status);
 
         foreach (['transactions', 'properties', 'leads', 'commissions', 'owners'] as $type) {

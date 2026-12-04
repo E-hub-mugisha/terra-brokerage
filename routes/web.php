@@ -70,6 +70,9 @@ Route::middleware('auth')->group(function () {
         Route::patch('/leads/{lead}/status', [Shared\CrmController::class, 'move'])->name('leads.move');
     });
 
+    // Super admin "sign in as": switch back to the super admin account
+    Route::post('/impersonate/leave', [Admin\ImpersonationController::class, 'stop'])->name('impersonate.leave');
+
     // ⌘K global search
     Route::get('/search', Shared\SearchController::class)->middleware('throttle:60,1')->name('search');
 });
@@ -109,6 +112,9 @@ Route::middleware(['auth', 'role:client'])->prefix('client')->name('client.')->g
 */
 Route::middleware(['auth', 'role:agent'])->prefix('agent')->name('agent.')->group(function () {
     Route::get('/', [Agent\DashboardController::class, 'index'])->name('dashboard');
+    // Independent agents only (controller 404s for staff agents & subcontractors)
+    Route::get('/subscription', [Shared\SubscriptionController::class, 'index'])->name('subscription');
+    Route::post('/subscription', [Shared\SubscriptionController::class, 'store'])->name('subscription.store');
     Route::resource('properties', Agent\PropertyController::class)->except('show');
     Route::get('/clients', [Agent\ClientController::class, 'index'])->name('clients.index');
     Route::get('/clients/{client}', [Agent\ClientController::class, 'show'])->name('clients.show');
@@ -131,8 +137,8 @@ Route::middleware(['auth', 'role:agent'])->prefix('agent')->name('agent.')->grou
 */
 Route::middleware(['auth', 'role:partner'])->prefix('partner')->name('partner.')->group(function () {
     Route::get('/', [Partner\DashboardController::class, 'index'])->name('dashboard');
-    Route::get('/subscription', [Partner\SubscriptionController::class, 'index'])->name('subscription');
-    Route::post('/subscription', [Partner\SubscriptionController::class, 'store'])->name('subscription.store');
+    Route::get('/subscription', [Shared\SubscriptionController::class, 'index'])->name('subscription');
+    Route::post('/subscription', [Shared\SubscriptionController::class, 'store'])->name('subscription.store');
     Route::resource('properties', Partner\PropertyController::class)->except('show');
     Route::resource('subcontractors', Partner\SubcontractorController::class)->except(['show', 'destroy']);
     Route::patch('/subcontractors/{subcontractor}/toggle', [Partner\SubcontractorController::class, 'toggle'])->name('subcontractors.toggle');
@@ -188,14 +194,19 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::patch('/commissions/{commission}', [Admin\FinanceController::class, 'updateCommission'])->name('commissions.update');
     Route::post('/expenses', [Admin\FinanceController::class, 'storeExpense'])->name('expenses.store');
     Route::delete('/expenses/{expense}', [Admin\FinanceController::class, 'destroyExpense'])->name('expenses.destroy');
-    Route::get('/subscriptions', [Admin\SubscriptionController::class, 'index'])->name('subscriptions.index');
-    Route::patch('/subscriptions/{subscription}', [Admin\SubscriptionController::class, 'update'])->name('subscriptions.update');
-    Route::post('/plans', [Admin\SubscriptionController::class, 'storePlan'])->name('plans.store');
-    Route::put('/plans/{plan}', [Admin\SubscriptionController::class, 'updatePlan'])->name('plans.update');
+    Route::resource('subscriptions', Admin\SubscriptionController::class)->except(['show', 'destroy']);
+    Route::patch('/subscriptions/{subscription}/status', [Admin\SubscriptionController::class, 'status'])->name('subscriptions.status');
     Route::get('/reports', [Admin\ReportController::class, 'index'])->name('reports');
     Route::get('/reports/export/{type}', [Admin\ReportController::class, 'export'])->name('reports.export');
-    Route::get('/settings', [Admin\SettingController::class, 'index'])->name('settings');
-    Route::put('/settings', [Admin\SettingController::class, 'update'])->name('settings.update');
+
+    // Super admin only: plans, settings, deleting subscription records, signing in as users
+    Route::middleware('super_admin')->group(function () {
+        Route::resource('plans', Admin\SubscriptionPlanController::class)->except('show');
+        Route::delete('/subscriptions/{subscription}', [Admin\SubscriptionController::class, 'destroy'])->name('subscriptions.destroy');
+        Route::post('/users/{user}/impersonate', [Admin\ImpersonationController::class, 'start'])->name('users.impersonate');
+        Route::get('/settings', [Admin\SettingController::class, 'index'])->name('settings');
+        Route::put('/settings', [Admin\SettingController::class, 'update'])->name('settings.update');
+    });
 });
 
 require __DIR__.'/auth.php';
