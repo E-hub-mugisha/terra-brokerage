@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\DatabaseBackup;
+use App\Services\MigrationInspector;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -21,24 +22,16 @@ use Illuminate\Support\Facades\Log;
  */
 class DatabaseController extends Controller
 {
-    public function __construct(private DatabaseBackup $backups) {}
+    public function __construct(private DatabaseBackup $backups, private MigrationInspector $inspector) {}
 
     public function index()
     {
-        $migrator = app('migrator');
-        $files = $migrator->getMigrationFiles([database_path('migrations')]);
-        $repoExists = $migrator->repositoryExists();
-        $batches = $repoExists ? $migrator->getRepository()->getMigrationBatches() : [];
-
-        $migrations = collect(array_keys($files))->map(fn ($name) => [
-            'name' => $name,
-            'ran' => array_key_exists($name, $batches),
-            'batch' => $batches[$name] ?? null,
-        ]);
+        $migrations = $this->migrations();
 
         return view('admin.database', [
             'enabled' => config('app.web_migrations'),
             'pending' => $migrations->where('ran', false)->values(),
+            'conflicts' => $migrations->where('ran', false)->whereIn('state', ['applied', 'partial'])->count(),
             'ran' => $migrations->where('ran', true)->sortByDesc('batch')->values(),
             'backups' => $this->backups->list(),
             'preview' => session('preview'),
@@ -79,6 +72,13 @@ class DatabaseController extends Controller
         $this->ensureEnabled();
         $request->validate(['confirm' => ['required', 'in:MIGRATE']], ['confirm.in' => 'Type MIGRATE (in capitals) to confirm.']);
 
+        // Refuse to run if pending migrations are already in the database: they would fail with
+        // "table already exists". Those must be recorded as applied first.
+        $conflicts = $this->migrations()->where('ran', false)->whereIn('state', ['applied', 'partial']);
+        if ($conflicts->isNotEmpty()) {
+            return back()->with('error', $conflicts->count().' pending migration(s) already exist in the database. Record them as applied first (see below), then migrate.');
+        }
+
         $lock = Cache::lock('web-migrate', 600);
         if (! $lock->get()) {
             return back()->with('error', 'A migration is already running. Wait for it to finish.');
@@ -112,6 +112,47 @@ class DatabaseController extends Controller
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * Mark selected pending migrations as applied WITHOUT running them. For databases imported from
+     * an SQL dump, where the tables exist but the `migrations` table does not list them.
+     */
+    public function record(Request $request)
+    {
+        $this->ensureEnabled();
+        $pending = $this->migrations()->where('ran', false)->keyBy('name');
+        $data = $request->validate([
+            'migrations' => ['required', 'array', 'min:1'],
+            'migrations.*' => ['string', \Illuminate\Validation\Rule::in($pending->keys()->all())],
+            'confirm' => ['required', 'in:RECORD'],
+        ], ['confirm.in' => 'Type RECORD (in capitals) to confirm.', 'migrations.required' => 'Tick at least one migration.']);
+
+        // Partially-applied migrations would leave missing tables/columns behind: never record them blindly.
+        $partial = collect($data['migrations'])->filter(fn ($n) => $pending[$n]['state'] === 'partial');
+        if ($partial->isNotEmpty()) {
+            return back()->with('error', 'These are only partly in the database and cannot be recorded: '.$partial->implode(', ').'. Restore a backup or fix the missing tables first.');
+        }
+
+        $count = $this->inspector->record($data['migrations']);
+        Log::warning('Migrations recorded as applied (not run)', ['user' => $request->user()->email, 'migrations' => $data['migrations']]);
+
+        return back()->with('success', $count.' migration(s) recorded as already applied. Nothing in your data was changed.');
+    }
+
+    /** Every migration file with: ran?, batch, and (for pending ones) whether it already exists in the DB. */
+    private function migrations()
+    {
+        $migrator = app('migrator');
+        $files = $migrator->getMigrationFiles([database_path('migrations')]);
+        $batches = $migrator->repositoryExists() ? $migrator->getRepository()->getMigrationBatches() : [];
+
+        return collect($files)->map(function ($path, $name) use ($batches) {
+            $ran = array_key_exists($name, $batches);
+            $info = $ran ? ['state' => 'ran', 'checks' => []] : $this->inspector->inspect($path);
+
+            return ['name' => $name, 'ran' => $ran, 'batch' => $batches[$name] ?? null] + $info;
+        })->values();
     }
 
     private function ensureEnabled(): void

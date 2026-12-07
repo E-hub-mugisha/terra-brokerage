@@ -18,11 +18,53 @@
                 @if ($pending->isEmpty())
                     <x-empty icon="check2-circle" title="Database is up to date" text="All migrations have been applied." />
                 @else
+                    @php
+                        $badge = [
+                            'applied' => ['bg-info text-dark', 'Already in database', 'Its tables/columns exist but it is not recorded. Record it; do not run it.'],
+                            'partial' => ['bg-danger', 'Partly in database', 'Some of its tables/columns exist and some are missing. Needs manual attention.'],
+                            'new' => ['bg-warning text-dark', 'Not applied', 'Will be applied when you migrate.'],
+                            'unknown' => ['bg-secondary', 'Cannot detect', 'No table or column changes found to check (e.g. a data-only migration).'],
+                        ];
+                    @endphp
                     <ul class="list-unstyled small mb-3">
-                        @foreach ($pending as $m)<li class="py-1 border-bottom"><i class="bi bi-hourglass-split text-warning me-1"></i><code>{{ $m['name'] }}</code></li>@endforeach
+                        @foreach ($pending as $m)
+                            <li class="py-2 border-bottom">
+                                <div class="d-flex justify-content-between gap-2 align-items-center">
+                                    <code class="text-break">{{ $m['name'] }}</code>
+                                    <span class="badge {{ $badge[$m['state']][0] }} text-nowrap" title="{{ $badge[$m['state']][2] }}">{{ $badge[$m['state']][1] }}</span>
+                                </div>
+                                @if ($m['state'] === 'partial')
+                                    <div class="text-muted mt-1">Missing: {{ collect($m['checks'])->where('exists', false)->pluck('label')->implode(', ') }}</div>
+                                @endif
+                            </li>
+                        @endforeach
                     </ul>
 
-                    @if ($enabled)
+                    @if ($enabled && $conflicts)
+                        <div class="alert alert-info small">
+                            <strong>Your database already contains {{ $conflicts }} of these migration(s).</strong>
+                            This happens when the database was imported from an SQL file: the tables exist, but Laravel's <code>migrations</code> table does not list them.
+                            Running them would fail with "table already exists". Record them as applied first (this only writes to the <code>migrations</code> table; no data is touched), then migrate the rest.
+                        </div>
+                        <form method="POST" action="{{ route('admin.database.record') }}" class="border rounded p-3 mb-3">@csrf
+                            <div class="fw-semibold mb-2">Step 1: Record existing migrations as applied</div>
+                            @foreach ($pending->whereIn('state', ['applied', 'unknown']) as $m)
+                                <div class="form-check small">
+                                    <input class="form-check-input" type="checkbox" name="migrations[]" value="{{ $m['name'] }}" id="rec{{ $loop->index }}" @checked($m['state'] === 'applied')>
+                                    <label class="form-check-label" for="rec{{ $loop->index }}"><code>{{ $m['name'] }}</code>@if ($m['state'] === 'unknown') <span class="text-muted">(cannot detect, only tick if you know it already ran)</span>@endif</label>
+                                </div>
+                            @endforeach
+                            @error('migrations')<div class="text-danger small">{{ $message }}</div>@enderror
+                            <label class="form-label small mb-1 mt-2" for="confirmRecord">Type <strong>RECORD</strong> to confirm</label>
+                            <div class="d-flex gap-2">
+                                <input name="confirm" id="confirmRecord" class="form-control form-control-sm" autocomplete="off" style="max-width:200px" required>
+                                <button class="btn btn-info btn-sm"><i class="bi bi-journal-check"></i> Record as applied</button>
+                            </div>
+                            @error('confirm')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                        </form>
+                    @endif
+
+                    @if ($enabled && ! $conflicts)
                         <form method="POST" action="{{ route('admin.database.preview') }}" class="mb-3">@csrf
                             <button class="btn btn-outline-primary btn-sm"><i class="bi bi-eye"></i> Preview SQL (changes nothing)</button>
                         </form>

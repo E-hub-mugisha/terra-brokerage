@@ -216,6 +216,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         Route::get('/database', [Admin\DatabaseController::class, 'index'])->name('database');
         Route::post('/database/preview', [Admin\DatabaseController::class, 'preview'])->name('database.preview');
         Route::post('/database/migrate', [Admin\DatabaseController::class, 'migrate'])->middleware('throttle:5,1')->name('database.migrate');
+        Route::post('/database/record', [Admin\DatabaseController::class, 'record'])->middleware('throttle:5,1')->name('database.record');
         Route::post('/database/backups', [Admin\DatabaseController::class, 'backup'])->middleware('throttle:5,1')->name('database.backup');
         Route::get('/database/backups/{file}', [Admin\DatabaseController::class, 'download'])->name('database.download');
     });
