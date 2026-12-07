@@ -1,0 +1,103 @@
+@extends('layouts.portal')
+@section('title', 'Database & backups')
+@section('subtitle', 'Apply new database changes safely, with an automatic backup first')
+
+@section('content')
+@unless ($enabled)
+    <div class="alert alert-secondary"><i class="bi bi-lock"></i> Running migrations from the browser is switched off (<code>WEB_MIGRATIONS=false</code>). Backups still work.</div>
+@endunless
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Pending migrations</span>
+                <span class="badge {{ $pending->isEmpty() ? 'bg-success' : 'bg-warning text-dark' }}">{{ $pending->count() }} pending</span>
+            </div>
+            <div class="card-body">
+                @if ($pending->isEmpty())
+                    <x-empty icon="check2-circle" title="Database is up to date" text="All migrations have been applied." />
+                @else
+                    <ul class="list-unstyled small mb-3">
+                        @foreach ($pending as $m)<li class="py-1 border-bottom"><i class="bi bi-hourglass-split text-warning me-1"></i><code>{{ $m['name'] }}</code></li>@endforeach
+                    </ul>
+
+                    @if ($enabled)
+                        <form method="POST" action="{{ route('admin.database.preview') }}" class="mb-3">@csrf
+                            <button class="btn btn-outline-primary btn-sm"><i class="bi bi-eye"></i> Preview SQL (changes nothing)</button>
+                        </form>
+
+                        <form method="POST" action="{{ route('admin.database.migrate') }}" class="border rounded p-3 bg-light">@csrf
+                            <div class="fw-semibold mb-1">Run pending migrations</div>
+                            <ol class="small text-muted ps-3 mb-2">
+                                <li>A full backup of the database is taken first. If it fails, nothing runs.</li>
+                                <li>Only new migrations are applied. Existing records are not deleted.</li>
+                            </ol>
+                            <label class="form-label small mb-1" for="confirm">Type <strong>MIGRATE</strong> to confirm</label>
+                            <div class="d-flex gap-2">
+                                <input name="confirm" id="confirm" class="form-control form-control-sm @error('confirm') is-invalid @enderror" autocomplete="off" style="max-width:200px" required>
+                                <button class="btn btn-primary btn-sm"><i class="bi bi-database-up"></i> Back up &amp; migrate</button>
+                            </div>
+                            @error('confirm')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                        </form>
+                    @endif
+                @endif
+
+                @if ($preview)
+                    <div class="mt-3"><div class="small fw-semibold mb-1">SQL preview</div><pre class="bg-dark text-light rounded p-3 small mb-0" style="max-height:320px;overflow:auto;white-space:pre-wrap">{{ $preview }}</pre></div>
+                @endif
+                @if ($output)
+                    <div class="mt-3"><div class="small fw-semibold mb-1">Migration output</div><pre class="bg-dark text-light rounded p-3 small mb-0" style="max-height:320px;overflow:auto;white-space:pre-wrap">{{ $output }}</pre></div>
+                @endif
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">Applied migrations ({{ $ran->count() }})</div>
+            <div class="table-responsive" style="max-height:360px">
+                <table class="table table-sm align-middle mb-0 small">
+                    <thead><tr><th>Migration</th><th class="text-end">Batch</th></tr></thead>
+                    <tbody>
+                    @foreach ($ran as $m)<tr><td><code>{{ $m['name'] }}</code></td><td class="text-end">{{ $m['batch'] }}</td></tr>@endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Backups</span>
+                <form method="POST" action="{{ route('admin.database.backup') }}">@csrf<button class="btn btn-sm btn-primary"><i class="bi bi-cloud-arrow-down"></i> Back up now</button></form>
+            </div>
+            <div class="list-group list-group-flush small">
+                @forelse ($backups as $b)
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div><div class="fw-semibold text-break">{{ $b['name'] }}</div><div class="text-muted">{{ $b['date']->format('d M Y H:i') }} · {{ number_format($b['size'] / 1024, 1) }} KB</div></div>
+                        <a href="{{ route('admin.database.download', $b['name']) }}" class="btn btn-sm btn-light" title="Download"><i class="bi bi-download"></i></a>
+                    </div>
+                @empty
+                    <div class="list-group-item"><x-empty icon="database" title="No backups yet" /></div>
+                @endforelse
+            </div>
+            <div class="card-footer bg-white small text-muted">The newest {{ \App\Services\DatabaseBackup::KEEP }} backups are kept, stored privately (not web-accessible). Download important ones and keep a copy off the server.</div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><i class="bi bi-shield-check"></i> Safe database changes</div>
+            <div class="card-body small">
+                <ul class="ps-3 mb-2">
+                    <li>Only <strong>add</strong> things in a new migration: new tables, or new columns that are <code>nullable()</code> or have a <code>default()</code>.</li>
+                    <li>Never edit a migration that has already run. Create a new one instead.</li>
+                    <li>Rename or remove columns in two releases: add the new one and copy the data, then remove the old one later.</li>
+                    <li>Never run <code>migrate:fresh</code>, <code>refresh</code>, <code>reset</code> or <code>db:seed</code> on the live site: they wipe or duplicate data.</li>
+                    <li>Test on a copy of the live database before migrating production.</li>
+                </ul>
+                <div class="fw-semibold">To restore a backup</div>
+                <div class="text-muted">Import the downloaded <code>.sql.gz</code> file in phpMyAdmin (Import tab), or run <code>gunzip &lt; file.sql.gz | mysql -u USER -p DATABASE</code>.</div>
+            </div>
+        </div>
+    </div>
+</div>
+@endsection

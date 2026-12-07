@@ -26,6 +26,7 @@ class PhotoAndOwnerDeletionTest extends TestCase
         Storage::fake('uploads');
         $agent = $this->user('agent@terra.rw');
         $property = $agent->agentProperties()->firstOrFail();
+        $property->images()->delete(); // start from a listing with only the two test photos
         $path = UploadedFile::fake()->image('a.jpg')->store('properties', 'uploads');
         $second = UploadedFile::fake()->image('b.jpg')->store('properties', 'uploads');
         $cover = $property->images()->create(['path' => $path, 'sort' => 0]);
@@ -99,7 +100,7 @@ class PhotoAndOwnerDeletionTest extends TestCase
     {
         $admin = $this->user('admin@terra.rw');
         $withListings = PropertyOwner::has('properties')->firstOrFail();
-        $this->actingAs($admin)->get('/admin/owners')->assertOk()->assertSee('Delete owner');
+        $this->actingAs($admin)->get('/admin/owners')->assertOk()->assertSee(route('admin.owners.destroy', $withListings), false);
         $this->actingAs($admin)->get("/admin/owners/{$withListings->id}")->assertOk()->assertSee('Has listings');
 
         // Owner with listings is protected, with a friendly message instead of an error page.

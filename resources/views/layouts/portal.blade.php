@@ -86,6 +86,7 @@
                 ['Subscription Plans', 'admin.plans.index', 'layers', $user->isSuperAdmin()],
                 ['System', null, null, $user->isSuperAdmin()],
                 ['System Settings', 'admin.settings', 'gear', $user->isSuperAdmin()],
+                ['Database & Backups', 'admin.database', 'database-gear', $user->isSuperAdmin()],
             ],
         ],
     ][$user->role ?? 'client'];

@@ -16,6 +16,12 @@ return [
     'name' => env('APP_NAME', 'Laravel'),
 
     /*
+    | Allow the super admin to run `php artisan migrate` from Admin → Database.
+    | Set WEB_MIGRATIONS=false in .env to switch it off once you have SSH access.
+    */
+    'web_migrations' => (bool) env('WEB_MIGRATIONS', true),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------

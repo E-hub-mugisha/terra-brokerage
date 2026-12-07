@@ -211,6 +211,13 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         Route::post('/users/{user}/impersonate', [Admin\ImpersonationController::class, 'start'])->name('users.impersonate');
         Route::get('/settings', [Admin\SettingController::class, 'index'])->name('settings');
         Route::put('/settings', [Admin\SettingController::class, 'update'])->name('settings.update');
+
+        // Database: backups + run NEW migrations from the browser (no fresh/refresh/rollback exposed)
+        Route::get('/database', [Admin\DatabaseController::class, 'index'])->name('database');
+        Route::post('/database/preview', [Admin\DatabaseController::class, 'preview'])->name('database.preview');
+        Route::post('/database/migrate', [Admin\DatabaseController::class, 'migrate'])->middleware('throttle:5,1')->name('database.migrate');
+        Route::post('/database/backups', [Admin\DatabaseController::class, 'backup'])->middleware('throttle:5,1')->name('database.backup');
+        Route::get('/database/backups/{file}', [Admin\DatabaseController::class, 'download'])->name('database.download');
     });
 });
 
