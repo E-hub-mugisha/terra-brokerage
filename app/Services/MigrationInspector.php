@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -83,6 +82,31 @@ class MigrationInspector
         }
 
         return $count;
+    }
+
+    /**
+     * Finish a partly-applied migration: run its up() through SafeSchemaBuilder, so only the MISSING
+     * tables/columns are created and existing ones (and their rows) are left alone, then record it.
+     *
+     * @return string[] what was created / kept
+     */
+    public function complete(string $name, string $path): array
+    {
+        $migration = require $path;
+        $real = Schema::getFacadeRoot();
+        $safe = new SafeSchemaBuilder($real);
+
+        Schema::swap($safe);
+        try {
+            $migration->up();
+        } finally {
+            // swap() also registers the wrapper in the container: undo both, so the next call gets the real builder.
+            app()->forgetInstance('db.schema');
+            Schema::clearResolvedInstance('db.schema');
+        }
+        $this->record([$name]);
+
+        return $safe->log;
     }
 
     /** Only look at up(): down() mentions the same tables for dropping. */

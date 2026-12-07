@@ -21,7 +21,7 @@
                     @php
                         $badge = [
                             'applied' => ['bg-info text-dark', 'Already in database', 'Its tables/columns exist but it is not recorded. Record it; do not run it.'],
-                            'partial' => ['bg-danger', 'Partly in database', 'Some of its tables/columns exist and some are missing. Needs manual attention.'],
+                            'partial' => ['bg-danger', 'Partly in database', 'Some of its tables/columns exist and some are missing. Sync will create only the missing ones.'],
                             'new' => ['bg-warning text-dark', 'Not applied', 'Will be applied when you migrate.'],
                             'unknown' => ['bg-secondary', 'Cannot detect', 'No table or column changes found to check (e.g. a data-only migration).'],
                         ];
@@ -47,18 +47,24 @@
                             Running them would fail with "table already exists". Record them as applied first (this only writes to the <code>migrations</code> table; no data is touched), then migrate the rest.
                         </div>
                         <form method="POST" action="{{ route('admin.database.record') }}" class="border rounded p-3 mb-3">@csrf
-                            <div class="fw-semibold mb-2">Step 1: Record existing migrations as applied</div>
-                            @foreach ($pending->whereIn('state', ['applied', 'unknown']) as $m)
-                                <div class="form-check small">
-                                    <input class="form-check-input" type="checkbox" name="migrations[]" value="{{ $m['name'] }}" id="rec{{ $loop->index }}" @checked($m['state'] === 'applied')>
-                                    <label class="form-check-label" for="rec{{ $loop->index }}"><code>{{ $m['name'] }}</code>@if ($m['state'] === 'unknown') <span class="text-muted">(cannot detect, only tick if you know it already ran)</span>@endif</label>
+                            <div class="fw-semibold mb-2">Step 1: Sync the migrations table with your database</div>
+                            @foreach ($pending->whereIn('state', ['applied', 'partial', 'unknown']) as $m)
+                                <div class="form-check small mb-1">
+                                    <input class="form-check-input" type="checkbox" name="migrations[]" value="{{ $m['name'] }}" id="rec{{ $loop->index }}" @checked(in_array($m['state'], ['applied', 'partial']))>
+                                    <label class="form-check-label" for="rec{{ $loop->index }}">
+                                        <code>{{ $m['name'] }}</code>
+                                        @if ($m['state'] === 'applied')<span class="text-muted">: already there, will just be recorded</span>@endif
+                                        @if ($m['state'] === 'partial')<span class="text-muted">: will create only what's missing ({{ collect($m['checks'])->where('exists', false)->pluck('label')->implode(', ') }}), then record</span>@endif
+                                        @if ($m['state'] === 'unknown')<span class="text-muted">: cannot detect; only tick if you know it already ran</span>@endif
+                                    </label>
                                 </div>
                             @endforeach
+                            <div class="small text-muted mt-2"><i class="bi bi-shield-check"></i> Existing tables and records are never changed. If anything has to be created, a backup is taken first.</div>
                             @error('migrations')<div class="text-danger small">{{ $message }}</div>@enderror
                             <label class="form-label small mb-1 mt-2" for="confirmRecord">Type <strong>RECORD</strong> to confirm</label>
                             <div class="d-flex gap-2">
                                 <input name="confirm" id="confirmRecord" class="form-control form-control-sm" autocomplete="off" style="max-width:200px" required>
-                                <button class="btn btn-info btn-sm"><i class="bi bi-journal-check"></i> Record as applied</button>
+                                <button class="btn btn-info btn-sm"><i class="bi bi-journal-check"></i> Sync &amp; record</button>
                             </div>
                             @error('confirm')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                         </form>

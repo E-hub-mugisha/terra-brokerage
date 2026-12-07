@@ -128,16 +128,42 @@ class DatabaseController extends Controller
             'confirm' => ['required', 'in:RECORD'],
         ], ['confirm.in' => 'Type RECORD (in capitals) to confirm.', 'migrations.required' => 'Tick at least one migration.']);
 
-        // Partially-applied migrations would leave missing tables/columns behind: never record them blindly.
-        $partial = collect($data['migrations'])->filter(fn ($n) => $pending[$n]['state'] === 'partial');
+        $selected = collect($data['migrations']);
+        $partial = $selected->filter(fn ($n) => $pending[$n]['state'] === 'partial');
+        $recordOnly = $selected->diff($partial);
+        $report = [];
+
+        // Partly-applied ones: back up, then create only the missing tables/columns before recording.
         if ($partial->isNotEmpty()) {
-            return back()->with('error', 'These are only partly in the database and cannot be recorded: '.$partial->implode(', ').'. Restore a backup or fix the missing tables first.');
+            try {
+                $backup = $this->backups->create('before-complete');
+            } catch (\Throwable $e) {
+                return back()->with('error', 'Nothing was changed because the backup failed: '.$e->getMessage());
+            }
+            $report[] = "Backup saved as {$backup}.";
+            $files = app('migrator')->getMigrationFiles([database_path('migrations')]);
+            // Complete in migration order (dependencies such as foreign keys come first).
+            foreach ($pending->keys()->intersect($partial) as $name) {
+                try {
+                    $log = $this->inspector->complete($name, $files[$name]);
+                    $report[] = "{$name}: ".implode('; ', $log ?: ['nothing missing']);
+                } catch (\Throwable $e) {
+                    Log::error('Completing migration failed', ['migration' => $name, 'error' => $e->getMessage()]);
+
+                    return back()->with('error', "Could not complete {$name}: ".$e->getMessage()." Your data before this step is in {$backup}.")
+                        ->with('output', implode("\n", $report));
+                }
+            }
         }
 
-        $count = $this->inspector->record($data['migrations']);
-        Log::warning('Migrations recorded as applied (not run)', ['user' => $request->user()->email, 'migrations' => $data['migrations']]);
+        $count = $this->inspector->record($recordOnly->all());
+        Log::warning('Migrations recorded / completed', ['user' => $request->user()->email, 'recorded' => $recordOnly->values(), 'completed' => $partial->values()]);
 
-        return back()->with('success', $count.' migration(s) recorded as already applied. Nothing in your data was changed.');
+        if ($recordOnly->isNotEmpty()) {
+            $report[] = $count.' migration(s) recorded as already applied: '.$recordOnly->implode(', ');
+        }
+
+        return back()->with('success', 'Done. Existing tables and records were not changed.')->with('output', implode("\n", $report));
     }
 
     /** Every migration file with: ran?, batch, and (for pending ones) whether it already exists in the DB. */

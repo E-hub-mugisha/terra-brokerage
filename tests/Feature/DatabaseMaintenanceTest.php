@@ -84,7 +84,7 @@ class DatabaseMaintenanceTest extends TestCase
         \Illuminate\Support\Facades\DB::table('migrations')->delete();
 
         // Page detects them as already in the database and offers to record them.
-        $this->actingAs($super)->get('/admin/database')->assertOk()->assertSee('Already in database')->assertSee('Record as applied')->assertDontSee('Back up &amp; migrate', false);
+        $this->actingAs($super)->get('/admin/database')->assertOk()->assertSee('Already in database')->assertSee('Sync &amp; record', false)->assertDontSee('Back up &amp; migrate', false);
 
         // Migrating is refused (instead of crashing on "table already exists").
         $users = User::count();
@@ -99,6 +99,37 @@ class DatabaseMaintenanceTest extends TestCase
         $this->actingAs($super)->post('/admin/database/record', ['migrations' => $all, 'confirm' => 'RECORD'])->assertSessionHas('success');
         $this->assertEqualsCanonicalizing($all, \Illuminate\Support\Facades\DB::table('migrations')->pluck('migration')->all());
         $this->assertSame($users, User::count());
+        $this->actingAs($super)->get('/admin/database')->assertSee('Database is up to date');
+    }
+
+    /** Imported DB missing some tables/columns (e.g. no `sessions` table): sync creates only what's missing. */
+    public function test_sync_completes_partly_applied_migrations_without_touching_data(): void
+    {
+        $super = $this->user('admin@terra.rw');
+        $all = \Illuminate\Support\Facades\DB::table('migrations')->pluck('migration')->all();
+        \Illuminate\Support\Facades\DB::table('migrations')->delete();
+        \Illuminate\Support\Facades\Schema::dropIfExists('sessions');
+        \Illuminate\Support\Facades\Schema::table('users', fn ($t) => $t->dropColumn('auto_publish'));
+        $users = User::count();
+        $superFlag = $super->fresh()->is_super_admin;
+
+        // Partial migrations now get a (pre-ticked) checkbox instead of leaving the form empty.
+        $this->actingAs($super)->get('/admin/database')->assertOk()->assertSee('Partly in database')
+            ->assertSee('0001_01_01_000000_create_users_table')->assertSee('table sessions');
+
+        $this->actingAs($super)->post('/admin/database/record', ['migrations' => $all, 'confirm' => 'RECORD'])
+            ->assertSessionMissing('error')->assertSessionHas('success');
+        $output = session('output');
+        $this->assertStringContainsString('created table sessions', $output);
+        $this->assertStringContainsString('added column users.auto_publish', $output);
+        $this->assertStringContainsString('kept existing table users', $output);
+
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasTable('sessions'));
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasColumn('users', 'auto_publish'));
+        $this->assertSame($users, User::count());
+        $this->assertSame($superFlag, $super->fresh()->is_super_admin);
+        $this->assertEqualsCanonicalizing($all, \Illuminate\Support\Facades\DB::table('migrations')->pluck('migration')->all());
+        $this->assertTrue(collect(app(DatabaseBackup::class)->list())->contains(fn ($b) => str_contains($b['name'], 'before-complete')));
         $this->actingAs($super)->get('/admin/database')->assertSee('Database is up to date');
     }
 
