@@ -101,7 +101,7 @@ class PlatformModulesTest extends TestCase
 
     public function test_deal_documents_upload_visibility_and_download(): void
     {
-        Storage::fake('local');
+        Storage::fake('uploads');
         $t = Transaction::whereNotNull('client_id')->whereNotNull('agent_id')->whereNull('partner_id')->firstOrFail();
         $agent = User::find($t->agent_id);
         $client = User::find($t->client_id);
@@ -116,6 +116,8 @@ class PlatformModulesTest extends TestCase
         [$shared, $internal] = [$t->documents()->where('title', 'Sale agreement')->first(), $t->documents()->where('title', 'Commission memo')->first()];
         $this->assertTrue($shared->visible_to_client);
         $this->assertFalse($internal->visible_to_client);
+        Storage::disk('uploads')->assertExists($shared->path);
+        $this->assertStringStartsWith("transaction-documents/{$t->id}/", $shared->path);
 
         $this->actingAs($client)->get("/transactions/{$t->id}/documents/{$shared->id}")->assertOk();
         $this->actingAs($client)->get("/transactions/{$t->id}/documents/{$internal->id}")->assertForbidden();

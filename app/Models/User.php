@@ -96,7 +96,7 @@ class User extends Authenticatable
     public function getAvatarUrlAttribute(): string
     {
         if ($this->avatar) {
-            return str_starts_with($this->avatar, 'http') ? $this->avatar : asset('storage/'.$this->avatar);
+            return upload_url($this->avatar);
         }
 
         return 'https://ui-avatars.com/api/?background=19265D&color=fff&name='.urlencode($this->name);

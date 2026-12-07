@@ -13,7 +13,7 @@
 <div class="row g-3 mb-4">
     <div class="col-6 col-xl-3"><x-stat label="Clients" :value="$stats['clients']" icon="person-heart" color="danger" :href="route('admin.users.index', ['role' => 'client'])" /></div>
     <div class="col-6 col-xl-3"><x-stat label="Agents" :value="$stats['agents']" icon="person-badge" color="success" :href="route('admin.users.index', ['role' => 'agent'])" /></div>
-    <div class="col-6 col-xl-3"><x-stat label="Independent partners" :value="$stats['partners']" icon="diagram-3" color="warning" :href="route('admin.subscriptions.index')" /></div>
+    <div class="col-6 col-xl-3"><x-stat label="Independent partners" :value="$stats['partners']" icon="diagram-3" color="warning" :href="route('admin.partners.index')" /></div>
     <div class="col-6 col-xl-3"><x-stat label="Commissions payable" :value="short_money($stats['payouts'])" icon="wallet2" color="secondary" :hint="$stats['inquiries'].' new inquiries'" :href="route('admin.finance')" /></div>
 </div>
 

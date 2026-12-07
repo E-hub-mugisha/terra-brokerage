@@ -10,5 +10,5 @@ class PropertyImage extends Model
 
     public function property() { return $this->belongsTo(Property::class); }
 
-    public function getUrlAttribute(): string { return str_starts_with($this->path, 'http') ? $this->path : asset('storage/'.$this->path); }
+    public function getUrlAttribute(): string { return upload_url($this->path); }
 }

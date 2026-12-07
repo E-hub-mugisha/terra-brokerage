@@ -99,7 +99,7 @@ class PropertyService
             }
 
             foreach ($request->file('images', []) as $i => $file) {
-                $path = $file->store('properties', 'public');
+                $path = $file->store('properties', 'uploads');
                 $property->images()->create(['path' => $path, 'sort' => $property->images()->count() + $i]);
                 if (! $property->cover_image) {
                     $property->update(['cover_image' => $path]);
@@ -114,7 +114,7 @@ class PropertyService
     {
         foreach ($property->images as $img) {
             if (! str_starts_with($img->path, 'http')) {
-                Storage::disk('public')->delete($img->path);
+                Storage::disk('uploads')->delete($img->path);
             }
         }
         $property->delete();

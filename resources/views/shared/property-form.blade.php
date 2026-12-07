@@ -63,7 +63,15 @@
                 <div class="card-header">Photos</div>
                 <div class="card-body">
                     @if ($editing && $property->images->isNotEmpty())
-                        <div class="d-flex flex-wrap gap-2 mb-3">@foreach ($property->images as $img)<img src="{{ $img->url }}" class="rounded" style="width:110px;height:80px;object-fit:cover" alt="">@endforeach</div>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            @foreach ($property->images as $img)
+                                <div class="position-relative">
+                                    <img src="{{ $img->url }}" class="rounded border" style="width:120px;height:88px;object-fit:cover" alt="Photo {{ $loop->iteration }}">
+                                    @if ($property->cover_image === $img->path)<span class="badge bg-dark position-absolute bottom-0 start-0 m-1">Cover</span>@endif
+                                    <button type="submit" form="delete-photo-{{ $img->id }}" class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1 py-0 px-1" title="Delete photo" aria-label="Delete photo {{ $loop->iteration }}"><i class="bi bi-trash"></i></button>
+                                </div>
+                            @endforeach
+                        </div>
                     @endif
                     <input type="file" name="images[]" accept="image/*" multiple class="form-control" data-preview="#imgPreview">
                     <div class="form-text">Up to 10 images, 4MB each. The first image becomes the cover.</div>
@@ -124,4 +132,10 @@
         </div>
     </div>
 </form>
+{{-- Photo delete forms live outside the main form (forms cannot be nested); buttons above target them via form="…" --}}
+@if ($editing)
+    @foreach ($property->images as $img)
+        <form id="delete-photo-{{ $img->id }}" method="POST" action="{{ route('properties.images.destroy', [$property, $img]) }}" data-confirm="Delete this photo? This cannot be undone.">@csrf @method('DELETE')</form>
+    @endforeach
+@endif
 @endsection

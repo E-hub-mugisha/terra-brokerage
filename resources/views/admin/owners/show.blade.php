@@ -4,6 +4,9 @@
 @section('actions')
     <a href="{{ route('admin.owners.index') }}" class="btn btn-light btn-sm"><i class="bi bi-arrow-left"></i> CRM</a>
     <a href="{{ route('admin.owners.edit', $owner) }}" class="btn btn-primary btn-sm"><i class="bi bi-pencil"></i> Edit</a>
+    <form method="POST" action="{{ route('admin.owners.destroy', $owner) }}" data-confirm="Delete {{ $owner->full_name }} from the CRM?">@csrf @method('DELETE')
+        <button class="btn btn-outline-danger btn-sm" @disabled($owner->properties->isNotEmpty()) title="{{ $owner->properties->isNotEmpty() ? 'Has listings: delete or reassign them first' : 'Delete owner' }}"><i class="bi bi-trash"></i> Delete</button>
+    </form>
 @endsection
 
 @section('content')

@@ -71,6 +71,7 @@
                 ['Reports', 'admin.reports', 'bar-chart-line'],
                 ['Management', null, null],
                 ['Users', 'admin.users.index', 'people'],
+                ['Independent Partners', 'admin.partners.index', 'diagram-3'],
                 ['Property Approvals', 'admin.approvals', 'check2-square'],
                 ['All Properties', 'admin.properties.index', 'buildings'],
                 ['CRM · Owners', 'admin.owners.index', 'person-vcard'],
@@ -98,6 +99,7 @@
         $badges['admin.inquiries.index'] = \App\Models\Inquiry::where('status', 'new')->count();
         $badges['admin.leads.index'] = \App\Models\Lead::whereNull('assigned_to')->whereNull('partner_id')->count();
         $badges['admin.subscriptions.index'] = \App\Models\Subscription::where('status', 'pending')->count();
+        $badges['admin.partners.index'] = \App\Models\User::role('partner')->where('status', 'pending')->count();
     } elseif ($user->isPartner()) {
         $badges['partner.appointments.index'] = $user->agentAppointments()->where('status', 'pending')->count();
         $badges['partner.offers.index'] = $user->agentOffers()->where('status', 'pending')->count();

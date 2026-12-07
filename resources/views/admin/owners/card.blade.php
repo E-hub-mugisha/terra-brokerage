@@ -6,7 +6,11 @@
     </div>
     <div class="card-body">
         <div class="d-flex align-items-center gap-3 mb-3">
-            <div class="rounded-circle bg-gold-light text-gold fw-bold d-grid" style="width:52px;height:52px;place-items:center">{{ collect(explode(' ', $owner->full_name))->map(fn ($x) => mb_substr($x, 0, 1))->take(2)->implode('') }}</div>
+            @if ($owner->photo_url)
+                <a href="{{ $owner->photo_url }}" target="_blank" class="flex-shrink-0"><img src="{{ $owner->photo_url }}" alt="{{ $owner->full_name }}" class="rounded-circle" style="width:52px;height:52px;object-fit:cover"></a>
+            @else
+                <div class="rounded-circle bg-gold-light text-gold fw-bold d-grid flex-shrink-0" style="width:52px;height:52px;place-items:center">{{ $owner->initials }}</div>
+            @endif
             <div><div class="fw-bold">{{ $owner->full_name }}</div><div class="small text-muted">{{ $owner->occupation ?? 'Property owner' }}</div></div>
         </div>
         <div class="d-grid gap-2 small">

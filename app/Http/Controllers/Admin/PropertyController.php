@@ -19,6 +19,7 @@ class PropertyController extends Controller
         $properties = Property::with('images', 'owner', 'agent', 'partner')
             ->filter($request->only('q', 'status', 'type', 'purpose', 'district'))
             ->when($request->agent, fn ($q, $v) => $q->where('agent_id', $v))
+            ->when($request->partner, fn ($q, $v) => $q->where('partner_id', $v))
             ->latest()->paginate(20)->withQueryString();
 
         return view('admin.properties.index', [

@@ -47,6 +47,22 @@ return [
             'report' => false,
         ],
 
+        /*
+         * All uploaded images, documents and files live directly under public/uploads,
+         * so they work on hosts without symlink support (no `storage:link` needed).
+         * Deal documents (uploads/transaction-documents) are blocked from direct web
+         * access by an .htaccess file and are only served through the permission-checked
+         * download route.
+         */
+        'uploads' => [
+            'driver' => 'local',
+            'root' => public_path('uploads'),
+            'url' => env('APP_URL').'/uploads',
+            'visibility' => 'public',
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

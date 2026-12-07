@@ -9,9 +9,15 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
-/** Deal room: contracts, IDs and receipts attached to a transaction, kept on the private disk. */
+/**
+ * Deal room: contracts, IDs and receipts attached to a transaction.
+ * Files live in public/uploads/transaction-documents, where an .htaccess file blocks direct
+ * web access; they are only served through download() after the permission checks.
+ */
 class TransactionDocumentController extends Controller
 {
+    private const DISK = 'uploads';
+
     public function store(Request $request, Transaction $transaction)
     {
         $user = $request->user();
@@ -29,7 +35,7 @@ class TransactionDocumentController extends Controller
             'user_id' => $user->id,
             'title' => $data['title'],
             'category' => $data['category'],
-            'path' => $file->store('transaction-documents/'.$transaction->id, 'local'),
+            'path' => $file->store('transaction-documents/'.$transaction->id, self::DISK),
             'original_name' => $file->getClientOriginalName(),
             'size' => $file->getSize(),
             // Clients always share what they upload; staff decide.
@@ -52,9 +58,9 @@ class TransactionDocumentController extends Controller
         $user = $request->user();
         abort_unless($document->transaction_id === $transaction->id && $transaction->hasParty($user), 404);
         abort_if($user->isClient() && ! $document->visible_to_client, 403);
-        abort_unless(Storage::disk('local')->exists($document->path), 404);
+        abort_unless(Storage::disk(self::DISK)->exists($document->path), 404);
 
-        return Storage::disk('local')->download($document->path, $document->original_name);
+        return Storage::disk(self::DISK)->download($document->path, $document->original_name);
     }
 
     public function destroy(Request $request, Transaction $transaction, TransactionDocument $document)
@@ -63,7 +69,7 @@ class TransactionDocumentController extends Controller
         abort_unless($document->transaction_id === $transaction->id, 404);
         abort_unless($user->isAdmin() || $document->user_id === $user->id, 403);
 
-        Storage::disk('local')->delete($document->path);
+        Storage::disk(self::DISK)->delete($document->path);
         $document->delete();
 
         return back()->with('success', 'Document removed.');

@@ -28,7 +28,11 @@ class ProfileController extends Controller
     {
         $data = collect($request->validated())->except('avatar')->all();
         if ($request->hasFile('avatar')) {
-            $data['avatar'] = $request->file('avatar')->store('avatars', 'public');
+            $old = $request->user()->avatar;
+            if ($old && ! str_starts_with($old, 'http')) {
+                \Illuminate\Support\Facades\Storage::disk('uploads')->delete($old); // replace, don't pile up
+            }
+            $data['avatar'] = $request->file('avatar')->store('avatars', 'uploads');
         }
         $request->user()->fill($data);
 

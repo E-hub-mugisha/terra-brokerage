@@ -1,0 +1,10 @@
+# Deal documents (contracts, IDs, title deeds, receipts) are private.
+# Block all direct web access; the app serves them only through the
+# permission-checked download route (/transactions/{id}/documents/{doc}).
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>

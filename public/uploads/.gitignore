@@ -1,0 +1,7 @@
+# Uploaded files are user data: keep them out of git, but keep the access rules.
+*
+!.gitignore
+!.htaccess
+!transaction-documents/
+transaction-documents/*
+!transaction-documents/.htaccess

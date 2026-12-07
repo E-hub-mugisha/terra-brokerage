@@ -2,6 +2,18 @@
 
 use App\Models\Setting;
 
+if (! function_exists('upload_url')) {
+    /** Public URL for a file on the "uploads" disk (public/uploads); external URLs pass through. */
+    function upload_url(?string $path): ?string
+    {
+        if (! $path) {
+            return null;
+        }
+
+        return str_starts_with($path, 'http') ? $path : asset('uploads/'.ltrim($path, '/'));
+    }
+}
+
 if (! function_exists('money')) {
     function money($amount, ?string $currency = null): string
     {

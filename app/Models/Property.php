@@ -79,7 +79,7 @@ class Property extends Model
             return 'https://picsum.photos/seed/terra'.$this->id.'/800/560';
         }
 
-        return str_starts_with($path, 'http') ? $path : asset('storage/'.$path);
+        return upload_url($path);
     }
 
     public function getPriceLabelAttribute(): string

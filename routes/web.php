@@ -57,6 +57,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/messages/{conversation}', [Shared\MessageController::class, 'send'])->middleware('throttle:30,1')->name('messages.send');
     });
 
+    // Listing photos
+    Route::delete('/properties/{property}/images/{image}', [Shared\PropertyImageController::class, 'destroy'])
+        ->middleware('role:admin,agent,partner')->name('properties.images.destroy');
+
     // Deal-room documents
     Route::post('/transactions/{transaction}/documents', [Shared\TransactionDocumentController::class, 'store'])->name('transactions.documents.store');
     Route::get('/transactions/{transaction}/documents/{document}', [Shared\TransactionDocumentController::class, 'download'])->name('transactions.documents.download');
@@ -166,6 +170,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/', [Admin\DashboardController::class, 'index'])->name('dashboard');
     Route::resource('users', Admin\UserController::class)->except('show');
     Route::patch('/users/{user}/status', [Admin\UserController::class, 'status'])->name('users.status');
+    Route::resource('partners', Admin\PartnerController::class);
     Route::get('/properties', [Admin\PropertyController::class, 'index'])->name('properties.index');
     Route::get('/properties/create', [Admin\PropertyController::class, 'create'])->name('properties.create');
     Route::post('/properties', [Admin\PropertyController::class, 'store'])->name('properties.store');

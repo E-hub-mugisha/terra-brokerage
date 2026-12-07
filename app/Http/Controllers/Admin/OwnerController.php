@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\PropertyOwner;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 /** CRM: every property owner with full contact details and all their listings. */
 class OwnerController extends Controller
@@ -49,14 +50,17 @@ class OwnerController extends Controller
 
     public function update(Request $request, PropertyOwner $owner)
     {
-        $owner->update($this->validated($request));
+        $owner->update($this->validated($request, $owner));
 
         return redirect()->route('admin.owners.show', $owner)->with('success', 'Owner details updated.');
     }
 
     public function destroy(PropertyOwner $owner)
     {
-        abort_if($owner->properties()->exists(), 422, 'This owner still has listings.');
+        if ($owner->properties()->exists()) {
+            return back()->with('error', $owner->full_name.' still has listings. Delete the listings or assign them to another owner first.');
+        }
+        $this->deletePhoto($owner->photo);
         $owner->delete();
 
         return redirect()->route('admin.owners.index')->with('success', 'Owner removed.');
@@ -73,9 +77,11 @@ class OwnerController extends Controller
         return back()->with('success', 'Contact logged for '.$owner->full_name.'.');
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, ?PropertyOwner $owner = null): array
     {
-        return $request->validate([
+        $data = $request->validate([
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'remove_photo' => ['nullable', 'boolean'],
             'full_name' => ['required', 'string', 'max:120'],
             'phone' => ['required', 'string', 'max:30'],
             'alt_phone' => ['nullable', 'string', 'max:30'],
@@ -89,5 +95,24 @@ class OwnerController extends Controller
             'bank_account' => ['nullable', 'string', 'max:60'],
             'notes' => ['nullable', 'string', 'max:5000'],
         ]);
+        unset($data['photo'], $data['remove_photo']);
+
+        // New upload replaces the old photo; "remove photo" clears it.
+        if ($request->hasFile('photo')) {
+            $this->deletePhoto($owner?->photo);
+            $data['photo'] = $request->file('photo')->store('owners', 'uploads');
+        } elseif ($request->boolean('remove_photo') && $owner?->photo) {
+            $this->deletePhoto($owner->photo);
+            $data['photo'] = null;
+        }
+
+        return $data;
+    }
+
+    private function deletePhoto(?string $path): void
+    {
+        if ($path && ! str_starts_with($path, 'http')) {
+            Storage::disk('uploads')->delete($path);
+        }
     }
 }

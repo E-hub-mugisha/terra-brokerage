@@ -11,6 +11,19 @@
     <div class="col-lg-8">
         <div class="card mb-4">
             <img src="{{ $property->cover_url }}" class="card-img-top" style="max-height:340px;object-fit:cover" alt="">
+            @if ($property->images->isNotEmpty())
+                <div class="d-flex flex-wrap gap-2 p-3 border-bottom">
+                    @foreach ($property->images as $img)
+                        <div class="position-relative">
+                            <a href="{{ $img->url }}" target="_blank"><img src="{{ $img->url }}" class="rounded border" style="width:96px;height:70px;object-fit:cover" alt="Photo {{ $loop->iteration }}"></a>
+                            @if ($property->cover_image === $img->path)<span class="badge bg-dark position-absolute bottom-0 start-0 m-1">Cover</span>@endif
+                            <form method="POST" action="{{ route('properties.images.destroy', [$property, $img]) }}" class="position-absolute top-0 end-0 m-1" data-confirm="Delete this photo? This cannot be undone.">@csrf @method('DELETE')
+                                <button class="btn btn-sm btn-danger py-0 px-1" title="Delete photo" aria-label="Delete photo {{ $loop->iteration }}"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
             <div class="card-body">
                 <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
                     <div class="fs-4 fw-bold text-terra">{{ $property->price_label }}</div>
