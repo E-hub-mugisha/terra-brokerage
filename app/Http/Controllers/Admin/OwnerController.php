@@ -100,7 +100,7 @@ class OwnerController extends Controller
         // New upload replaces the old photo; "remove photo" clears it.
         if ($request->hasFile('photo')) {
             $this->deletePhoto($owner?->photo);
-            $data['photo'] = $request->file('photo')->store('owners', 'uploads');
+            $data['photo'] = upload_file($request->file('photo'), 'owners');
         } elseif ($request->boolean('remove_photo') && $owner?->photo) {
             $this->deletePhoto($owner->photo);
             $data['photo'] = null;

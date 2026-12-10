@@ -99,7 +99,7 @@ class PropertyService
             }
 
             foreach ($request->file('images', []) as $i => $file) {
-                $path = $file->store('properties', 'uploads');
+                $path = upload_file($file, 'properties');
                 $property->images()->create(['path' => $path, 'sort' => $property->images()->count() + $i]);
                 if (! $property->cover_image) {
                     $property->update(['cover_image' => $path]);

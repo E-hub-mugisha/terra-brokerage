@@ -31,13 +31,16 @@ class TransactionDocumentController extends Controller
         ]);
 
         $file = $request->file('file');
+        // Read name and size before move(): the temp file is gone afterwards.
+        $originalName = $file->getClientOriginalName();
+        $size = $file->getSize();
         $doc = $transaction->documents()->create([
             'user_id' => $user->id,
             'title' => $data['title'],
             'category' => $data['category'],
-            'path' => $file->store('transaction-documents/'.$transaction->id, self::DISK),
-            'original_name' => $file->getClientOriginalName(),
-            'size' => $file->getSize(),
+            'path' => upload_file($file, 'transaction-documents/'.$transaction->id),
+            'original_name' => $originalName,
+            'size' => $size,
             // Clients always share what they upload; staff decide.
             'visible_to_client' => $user->isClient() || $request->boolean('visible_to_client'),
         ]);

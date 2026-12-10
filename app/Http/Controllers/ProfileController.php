@@ -32,7 +32,7 @@ class ProfileController extends Controller
             if ($old && ! str_starts_with($old, 'http')) {
                 \Illuminate\Support\Facades\Storage::disk('uploads')->delete($old); // replace, don't pile up
             }
-            $data['avatar'] = $request->file('avatar')->store('avatars', 'uploads');
+            $data['avatar'] = upload_file($request->file('avatar'), 'avatars');
         }
         $request->user()->fill($data);
 

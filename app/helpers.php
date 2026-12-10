@@ -14,6 +14,21 @@ if (! function_exists('upload_url')) {
     }
 }
 
+if (! function_exists('upload_file')) {
+    /**
+     * Save an uploaded file under public/uploads/{folder} with the native move() method
+     * and return its path relative to public/uploads (e.g. "properties/abc123.jpg").
+     */
+    function upload_file(\Illuminate\Http\UploadedFile $file, string $folder): string
+    {
+        $folder = trim($folder, '/');
+        $name = $file->hashName(); // random name + extension guessed from the contents
+        $file->move(\Illuminate\Support\Facades\Storage::disk('uploads')->path($folder), $name);
+
+        return $folder.'/'.$name;
+    }
+}
+
 if (! function_exists('money')) {
     function money($amount, ?string $currency = null): string
     {
