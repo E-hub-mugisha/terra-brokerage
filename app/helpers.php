@@ -3,14 +3,24 @@
 use App\Models\Setting;
 
 if (! function_exists('upload_url')) {
-    /** Public URL for a file on the "uploads" disk (public/uploads); external URLs pass through. */
+    /**
+     * Public URL for a file on the "uploads" disk; external URLs pass through.
+     * The base is the disk's "url" (UPLOADS_URL): a full URL is used as is, a path such as
+     * "/uploads" is joined to the address the site is being visited at.
+     */
     function upload_url(?string $path): ?string
     {
         if (! $path) {
             return null;
         }
+        if (preg_match('#^(https?:)?//#i', $path)) {
+            return $path;
+        }
 
-        return str_starts_with($path, 'http') ? $path : asset('uploads/'.ltrim($path, '/'));
+        $base = rtrim(config('filesystems.disks.uploads.url') ?: '/uploads', '/');
+        $relative = implode('/', array_map('rawurlencode', explode('/', ltrim(str_replace('\\', '/', $path), '/'))));
+
+        return preg_match('#^(https?:)?//#i', $base) ? $base.'/'.$relative : asset(ltrim($base, '/').'/'.$relative);
     }
 }
 

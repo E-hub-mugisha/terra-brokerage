@@ -53,11 +53,18 @@ return [
          * Deal documents (uploads/transaction-documents) are blocked from direct web
          * access by an .htaccess file and are only served through the permission-checked
          * download route.
+         *
+         * On hosts whose web root is not this project's public/ folder (e.g. cPanel's
+         * public_html), set UPLOADS_PATH to the uploads folder inside the web root, as an
+         * absolute path or relative to the project folder (e.g. ../public_html/uploads).
+         * UPLOADS_URL overrides the public address of that folder (default: <site>/uploads).
          */
         'uploads' => [
             'driver' => 'local',
-            'root' => public_path('uploads'),
-            'url' => env('APP_URL').'/uploads',
+            'root' => ($uploads = env('UPLOADS_PATH'))
+                ? (preg_match('#^([a-zA-Z]:)?[\\\\/]#', $uploads) ? $uploads : base_path($uploads))
+                : public_path('uploads'),
+            'url' => env('UPLOADS_URL', '/uploads'),
             'visibility' => 'public',
             'throw' => false,
             'report' => false,

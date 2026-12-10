@@ -16,7 +16,7 @@ Artisan::command('uploads:move {--dry-run : List what would move without moving 
         storage_path('app/public') => ['properties', 'owners', 'avatars'],
         storage_path('app/private') => ['transaction-documents'],
     ];
-    $target = public_path('uploads');
+    $target = rtrim(\Illuminate\Support\Facades\Storage::disk('uploads')->path(''), '\\/');
     $moved = $skipped = 0;
 
     foreach ($sources as $root => $folders) {
@@ -42,5 +42,40 @@ Artisan::command('uploads:move {--dry-run : List what would move without moving 
         }
     }
 
-    $this->info(($this->option('dry-run') ? 'Would move' : 'Moved')." {$moved} file(s) to public/uploads".($skipped ? ", skipped {$skipped} already there" : '').'.');
-})->purpose('Move previously uploaded files from storage/ into public/uploads');
+    $this->info(($this->option('dry-run') ? 'Would move' : 'Moved')." {$moved} file(s) to {$target}".($skipped ? ", skipped {$skipped} already there" : '').'.');
+})->purpose('Move previously uploaded files from storage/ into the uploads folder');
+
+/*
+ * Run on the server when uploaded images do not show: prints where uploads are saved and the
+ * address they are linked at, makes sure the folder is writable, and puts the protective
+ * .htaccess files in place (needed when UPLOADS_PATH points outside public/).
+ */
+Artisan::command('uploads:check', function () {
+    $root = rtrim(\Illuminate\Support\Facades\Storage::disk('uploads')->path(''), '\\/');
+
+    $this->line('Uploads folder : '.$root);
+    $this->line('Linked at      : '.upload_url('example.jpg'));
+
+    \Illuminate\Support\Facades\File::ensureDirectoryExists($root.'/transaction-documents');
+    foreach (['.htaccess', 'transaction-documents/.htaccess'] as $rule) {
+        $from = public_path('uploads/'.$rule);
+        $to = $root.'/'.$rule;
+        if (is_file($from) && ! is_file($to)) {
+            copy($from, $to);
+            $this->line('Added          : '.$rule);
+        }
+    }
+
+    if (! is_writable($root)) {
+        $this->error('PHP cannot write to the uploads folder: fix its permissions (e.g. 755).');
+
+        return 1;
+    }
+
+    $count = collect(\Illuminate\Support\Facades\File::allFiles($root))->count();
+    $this->info("OK: writable, {$count} file(s) stored.");
+    $this->line('If images still do not show, open the "Linked at" address with a real file name in a browser.');
+    $this->line('Not found? Set UPLOADS_PATH in .env to the uploads folder inside your web root (e.g. ../public_html/uploads).');
+
+    return 0;
+})->purpose('Show where uploads are saved and linked, and check the folder is ready');
