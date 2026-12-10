@@ -75,8 +75,13 @@ class PropertyService
 
         return DB::transaction(function () use ($request, $property, $data, $extra) {
             $ownerId = $data['owner_id'] ?? null;
-            if (! $ownerId && ! empty($data['owner']['phone'])) {
-                $ownerData = array_filter($data['owner'], fn ($v) => $v !== null && $v !== '');
+            $ownerData = array_filter($data['owner'] ?? [], fn ($v) => $v !== null && $v !== '');
+            if ($ownerId) {
+                // Existing owner picked: the form was filled with their details, so save any edits to them.
+                if ($ownerData) {
+                    PropertyOwner::whereKey($ownerId)->first()?->fill($ownerData)->save();
+                }
+            } elseif (! empty($ownerData['phone'])) {
                 $owner = PropertyOwner::firstOrNew(['phone' => $ownerData['phone']]);
                 $owner->fill($ownerData);
                 $owner->created_by ??= $request->user()->id;

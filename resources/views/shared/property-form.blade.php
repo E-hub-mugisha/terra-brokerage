@@ -86,7 +86,8 @@
                 <div class="card-body row g-2">
                     @if ($p === 'admin' && isset($owners))
                         <div class="col-12"><label class="form-label small">Existing owner</label>
-                            <select name="owner_id" class="form-select form-select-sm"><option value="">— Enter new owner below —</option>@foreach ($owners as $o)<option value="{{ $o->id }}" @selected(old('owner_id', $property->owner_id) == $o->id)>{{ $o->full_name }} · {{ $o->phone }}</option>@endforeach</select></div>
+                            <select name="owner_id" class="form-select form-select-sm" data-autofill><option value="">— Enter new owner below —</option>@foreach ($owners as $o)<option value="{{ $o->id }}" data-fill="{{ json_encode(collect(['full_name', 'phone', 'alt_phone', 'email', 'national_id', 'preferred_contact', 'address', 'best_time_to_call', 'notes'])->mapWithKeys(fn ($f) => ['owner['.$f.']' => $o->$f])) }}" @selected(old('owner_id', $property->owner_id) == $o->id)>{{ $o->full_name }} · {{ $o->phone }}</option>@endforeach</select>
+                            <div class="form-text">Picking an owner fills in their details below. Changes you make there are saved to that owner.</div></div>
                     @endif
                     <div class="col-12"><label class="form-label small">Full name *</label><input name="owner[full_name]" class="form-control form-control-sm" value="{{ old('owner.full_name', $owner?->full_name) }}"></div>
                     <div class="col-6"><label class="form-label small">Phone *</label><input name="owner[phone]" class="form-control form-control-sm" value="{{ old('owner.phone', $owner?->phone) }}"></div>
@@ -114,7 +115,7 @@
                 <div class="card mb-4">
                     <div class="card-header">Assignment & publishing</div>
                     <div class="card-body row g-2">
-                        <div class="col-12"><label class="form-label small">Listing agent</label><select name="agent_id" class="form-select form-select-sm"><option value="">—</option>@foreach ($agents as $a)<option value="{{ $a->id }}" @selected(old('agent_id', $property->agent_id) == $a->id)>{{ $a->name }}{{ $a->partner_id ? ' (partner agent)' : '' }}</option>@endforeach</select></div>
+                        <div class="col-12"><label class="form-label small">Listing agent</label><select name="agent_id" class="form-select form-select-sm" data-autofill><option value="">—</option>@foreach ($agents as $a)<option value="{{ $a->id }}" data-fill="{{ json_encode(['partner_id' => $a->partner_id ?? '']) }}" @selected(old('agent_id', $property->agent_id) == $a->id)>{{ $a->name }}{{ $a->partner_id ? ' (partner agent)' : '' }}</option>@endforeach</select></div>
                         <div class="col-12"><label class="form-label small">Partner workspace</label><select name="partner_id" class="form-select form-select-sm"><option value="">— Terra in-house —</option>@foreach ($partners as $pt)<option value="{{ $pt->id }}" @selected(old('partner_id', $property->partner_id) == $pt->id)>{{ $pt->company_name ?? $pt->name }}</option>@endforeach</select></div>
                         <div class="col-6"><label class="form-label small">Status</label><select name="status" class="form-select form-select-sm">@foreach (\App\Models\Property::STATUSES as $s)<option value="{{ $s }}" @selected(old('status', $property->status ?? 'approved') === $s)>{{ label($s) }}</option>@endforeach</select></div>
                         <div class="col-6"><label class="form-label small">Commission %</label><input type="number" step="0.1" name="commission_rate" class="form-control form-control-sm" value="{{ old('commission_rate', $property->commission_rate ?? setting('default_commission', 5)) }}"></div>

@@ -49,7 +49,7 @@
         <div class="modal-header"><h5 class="modal-title">Record a deal</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
         <div class="modal-body">
             <label class="form-label">Property</label>
-            <select name="property_id" class="form-select mb-3" required>@foreach ($properties as $pr)<option value="{{ $pr->id }}">{{ $pr->reference }} · {{ $pr->title }} ({{ money($pr->price) }})</option>@endforeach</select>
+            <select name="property_id" class="form-select mb-3" required data-autofill><option value="">— Choose a property —</option>@foreach ($properties as $pr)<option value="{{ $pr->id }}" data-fill="{{ json_encode(['amount' => (int) $pr->price]) }}">{{ $pr->reference }} · {{ $pr->title }} ({{ money($pr->price) }})</option>@endforeach</select>
             <label class="form-label">Client</label>
             <select name="client_id" class="form-select mb-3" required>@foreach ($clients as $c)<option value="{{ $c->id }}">{{ $c->name }} · {{ $c->email }}</option>@endforeach</select>
             @if ($clients->isEmpty())<div class="form-text text-danger mb-2">No clients linked to you yet — clients appear after they inquire, book or make an offer.</div>@endif

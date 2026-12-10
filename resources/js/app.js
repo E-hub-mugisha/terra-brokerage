@@ -84,5 +84,67 @@ document.addEventListener('DOMContentLoaded', () => {
         })
     );
 
+    initAutofill();
     initModules();
 });
+
+/*
+ * Picking a record in a <select data-autofill> fills the related fields of the same form.
+ * Each <option> carries data-fill='{"field_name": "value", ...}' (field names as in name="").
+ * A field is only overwritten while it is empty or still holds the value autofill put there,
+ * (or the value the page loaded with), so anything typed by hand is kept. Choosing an option
+ * without data-fill clears the fields that autofill had filled.
+ */
+function loadedValue(el) {
+    if (el.tagName === 'SELECT') {
+        const opt = [...el.options].find((o) => o.defaultSelected) || el.options[0];
+        return opt ? opt.value : '';
+    }
+    return el.defaultValue;
+}
+
+function initAutofill() {
+    document.querySelectorAll('select[data-autofill]').forEach((select) => {
+        const form = select.form;
+        if (!form) return;
+        const filled = new Map(); // field element -> value autofill put there
+
+        const setValue = (el, value) => {
+            if (el.type === 'checkbox' || el.type === 'radio') {
+                el.checked = el.value === String(value);
+            } else {
+                el.value = value;
+            }
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+
+        const apply = (initial) => {
+            const data = JSON.parse(select.selectedOptions[0]?.dataset.fill || 'null');
+
+            if (!data) {
+                if (initial) return;
+                filled.forEach((value, el) => {
+                    if (el.value === value) setValue(el, el.tagName === 'SELECT' ? (el.options[0]?.value ?? '') : '');
+                });
+                filled.clear();
+                return;
+            }
+
+            Object.entries(data).forEach(([name, value]) => {
+                const el = form.elements.namedItem(name);
+                if (!el || el instanceof RadioNodeList) return;
+                const v = value === null || value === undefined ? '' : String(value);
+                // On page load keep what the server rendered (e.g. old input after a validation error).
+                if (initial) { if (el.value === v) filled.set(el, v); return; }
+                const untouched = el.value === '' || filled.get(el) === el.value || el.value === loadedValue(el);
+                if (!untouched) return;
+                if (el.tagName === 'SELECT' && v !== '' && ![...el.options].some((o) => o.value === v)) return;
+                setValue(el, v);
+                filled.set(el, v);
+            });
+        };
+
+        select.addEventListener('change', () => apply(false));
+        apply(true);
+    });
+}
