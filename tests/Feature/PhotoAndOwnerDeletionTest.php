@@ -111,4 +111,26 @@ class PhotoAndOwnerDeletionTest extends TestCase
         $this->actingAs($admin)->delete("/admin/owners/{$free->id}")->assertRedirect('/admin/owners');
         $this->assertNull($free->fresh());
     }
+
+    public function test_admin_can_delete_property_without_deals_only(): void
+    {
+        $admin = $this->user('admin@terra.rw');
+        $free = Property::doesntHave('transactions')->firstOrFail();
+        $withDeal = Property::has('transactions')->firstOrFail();
+
+        $this->actingAs($admin)->get("/admin/properties/{$free->id}")->assertOk()
+            ->assertSee(route('admin.properties.destroy', $free), false);
+        $this->actingAs($admin)->get("/admin/properties/{$withDeal->id}")->assertOk()
+            ->assertDontSee('action="'.route('admin.properties.destroy', $withDeal).'"', false);
+        $this->actingAs($admin)->get('/admin/properties')->assertOk()->assertSee('title="Delete"', false);
+
+        $this->actingAs($admin)->delete("/admin/properties/{$free->id}")->assertRedirect('/admin/properties');
+        $this->assertModelMissing($free);
+
+        $this->actingAs($admin)->from("/admin/properties/{$withDeal->id}")->delete("/admin/properties/{$withDeal->id}")
+            ->assertRedirect("/admin/properties/{$withDeal->id}")->assertSessionHas('error');
+        $this->assertModelExists($withDeal);
+
+        $this->actingAs($this->user('agent@terra.rw'))->delete("/admin/properties/{$withDeal->id}")->assertForbidden();
+    }
 }

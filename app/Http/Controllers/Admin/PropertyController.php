@@ -16,7 +16,7 @@ class PropertyController extends Controller
 
     public function index(Request $request)
     {
-        $properties = Property::with('images', 'owner', 'agent', 'partner')
+        $properties = Property::with('images', 'owner', 'agent', 'partner')->withCount('transactions')
             ->filter($request->only('q', 'status', 'type', 'purpose', 'district'))
             ->when($request->agent, fn ($q, $v) => $q->where('agent_id', $v))
             ->when($request->partner, fn ($q, $v) => $q->where('partner_id', $v))
@@ -79,7 +79,9 @@ class PropertyController extends Controller
 
     public function destroy(Property $property)
     {
-        abort_if($property->transactions()->exists(), 422, 'Properties with transactions cannot be deleted.');
+        if ($property->transactions()->exists()) {
+            return back()->with('error', '“'.$property->title.'” has deal records, so it cannot be deleted. Mark it sold or rented instead.');
+        }
         $this->service->delete($property);
 
         return redirect()->route('admin.properties.index')->with('success', 'Property deleted.');

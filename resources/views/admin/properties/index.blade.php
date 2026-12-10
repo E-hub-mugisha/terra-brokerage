@@ -37,7 +37,12 @@
                     <td><x-status :value="$p->status" /></td>
                     <td class="text-end text-nowrap">
                         <form method="POST" action="{{ route('admin.properties.feature', $p) }}" class="d-inline">@csrf @method('PATCH')<button class="btn btn-sm btn-light" title="Toggle featured"><i class="bi bi-star{{ $p->is_featured ? '-fill text-gold' : '' }}"></i></button></form>
-                        <a href="{{ route('admin.properties.edit', $p) }}" class="btn btn-sm btn-light"><i class="bi bi-pencil"></i></a>
+                        <a href="{{ route('admin.properties.edit', $p) }}" class="btn btn-sm btn-light" title="Edit"><i class="bi bi-pencil"></i></a>
+                        @if ($p->transactions_count)
+                            <span class="d-inline-block" tabindex="0" title="Has deal records, so it cannot be deleted"><button class="btn btn-sm btn-light" disabled aria-label="Delete (not allowed)"><i class="bi bi-trash text-muted"></i></button></span>
+                        @else
+                            <form method="POST" action="{{ route('admin.properties.destroy', $p) }}" class="d-inline" data-confirm="Delete “{{ $p->title }}” ({{ $p->reference }})? This cannot be undone.">@csrf @method('DELETE')<button class="btn btn-sm btn-light text-danger" title="Delete" aria-label="Delete {{ $p->title }}"><i class="bi bi-trash"></i></button></form>
+                        @endif
                     </td>
                 </tr>
             @empty

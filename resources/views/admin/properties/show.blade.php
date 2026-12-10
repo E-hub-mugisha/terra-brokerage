@@ -4,6 +4,13 @@
 @section('actions')
     <a href="{{ route('properties.show', $property) }}" target="_blank" class="btn btn-light btn-sm"><i class="bi bi-box-arrow-up-right"></i> Public page</a>
     <a href="{{ route('admin.properties.edit', $property) }}" class="btn btn-primary btn-sm"><i class="bi bi-pencil"></i> Edit</a>
+    @if ($property->transactions()->exists())
+        <span class="d-inline-block" tabindex="0" title="Has deal records, so it cannot be deleted. Mark it sold or rented instead."><button class="btn btn-outline-danger btn-sm" disabled><i class="bi bi-trash"></i> Delete</button></span>
+    @else
+        <form method="POST" action="{{ route('admin.properties.destroy', $property) }}" class="d-inline" data-confirm="Delete “{{ $property->title }}” ({{ $property->reference }})? Its photos, viewings and offers are deleted too. This cannot be undone.">@csrf @method('DELETE')
+            <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> Delete</button>
+        </form>
+    @endif
 @endsection
 
 @section('content')
