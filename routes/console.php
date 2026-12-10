@@ -54,7 +54,9 @@ Artisan::command('uploads:check', function () {
     $root = rtrim(\Illuminate\Support\Facades\Storage::disk('uploads')->path(''), '\\/');
 
     $this->line('Uploads folder : '.$root);
-    $this->line('Linked at      : '.upload_url('example.jpg'));
+    $this->line(config('filesystems.disks.uploads.url')
+        ? 'Linked at      : '.upload_url('example.jpg').' (UPLOADS_URL)'
+        : 'Linked at      : worked out on each visit from the web server document root');
 
     \Illuminate\Support\Facades\File::ensureDirectoryExists($root.'/transaction-documents');
     foreach (['.htaccess', 'transaction-documents/.htaccess'] as $rule) {
@@ -74,8 +76,8 @@ Artisan::command('uploads:check', function () {
 
     $count = collect(\Illuminate\Support\Facades\File::allFiles($root))->count();
     $this->info("OK: writable, {$count} file(s) stored.");
-    $this->line('If images still do not show, open the "Linked at" address with a real file name in a browser.');
-    $this->line('Not found? Set UPLOADS_PATH in .env to the uploads folder inside your web root (e.g. ../public_html/uploads).');
+    $this->line('If images still do not show, right-click a broken image > "Open image in new tab" and compare its address with this folder.');
+    $this->line('Set UPLOADS_PATH (where files are saved) or UPLOADS_URL (their address) in .env to fix a mismatch.');
 
     return 0;
 })->purpose('Show where uploads are saved and linked, and check the folder is ready');

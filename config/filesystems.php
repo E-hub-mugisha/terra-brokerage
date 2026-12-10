@@ -64,7 +64,7 @@ return [
             'root' => ($uploads = env('UPLOADS_PATH'))
                 ? (preg_match('#^([a-zA-Z]:)?[\\\\/]#', $uploads) ? $uploads : base_path($uploads))
                 : public_path('uploads'),
-            'url' => env('UPLOADS_URL', '/uploads'),
+            'url' => env('UPLOADS_URL'), // empty: worked out from the document root (see upload_url())
             'visibility' => 'public',
             'throw' => false,
             'report' => false,

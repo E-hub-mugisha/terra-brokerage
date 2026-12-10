@@ -5,8 +5,9 @@ use App\Models\Setting;
 if (! function_exists('upload_url')) {
     /**
      * Public URL for a file on the "uploads" disk; external URLs pass through.
-     * The base is the disk's "url" (UPLOADS_URL): a full URL is used as is, a path such as
-     * "/uploads" is joined to the address the site is being visited at.
+     * The folder's address is, in order: UPLOADS_URL if set; else worked out from where the
+     * uploads folder sits under the web server's document root (so public_html/brokerage/public/uploads
+     * is linked as /public/uploads or /uploads depending on what the domain points at); else /uploads.
      */
     function upload_url(?string $path): ?string
     {
@@ -17,10 +18,47 @@ if (! function_exists('upload_url')) {
             return $path;
         }
 
-        $base = rtrim(config('filesystems.disks.uploads.url') ?: '/uploads', '/');
         $relative = implode('/', array_map('rawurlencode', explode('/', ltrim(str_replace('\\', '/', $path), '/'))));
 
-        return preg_match('#^(https?:)?//#i', $base) ? $base.'/'.$relative : asset(ltrim($base, '/').'/'.$relative);
+        return uploads_base_url().'/'.$relative;
+    }
+}
+
+if (! function_exists('uploads_base_url')) {
+    /** Address of the uploads folder, without a trailing slash. See upload_url(). */
+    function uploads_base_url(): string
+    {
+        $base = rtrim((string) config('filesystems.disks.uploads.url'), '/');
+        if (preg_match('#^(https?:)?//#i', $base)) {
+            return $base;
+        }
+        if ($base !== '') {
+            return rtrim(asset(ltrim($base, '/')), '/');
+        }
+
+        // Path of the uploads folder below the document root, e.g. "public/uploads".
+        static $fromDocRoot = false;
+        if ($fromDocRoot === false) {
+            $fromDocRoot = null;
+            $docRoot = (string) request()->server('DOCUMENT_ROOT');
+            $docRoot = $docRoot !== '' ? realpath($docRoot) : false; // realpath('') would give the current folder
+            $uploads = realpath(\Illuminate\Support\Facades\Storage::disk('uploads')->path(''));
+            if ($docRoot && $uploads) {
+                $docRoot = rtrim(str_replace('\\', '/', $docRoot), '/').'/';
+                $uploads = rtrim(str_replace('\\', '/', $uploads), '/');
+                if (str_starts_with($uploads.'/', $docRoot)) {
+                    $fromDocRoot = trim(substr($uploads, strlen($docRoot)), '/');
+                }
+            }
+        }
+
+        if ($fromDocRoot !== null && app()->bound('request') && request()->getHttpHost()) {
+            $secure = request()->isSecure() || str_starts_with((string) config('app.url'), 'https://');
+
+            return ($secure ? 'https://' : 'http://').request()->getHttpHost().($fromDocRoot !== '' ? '/'.$fromDocRoot : '');
+        }
+
+        return rtrim(asset('uploads'), '/');
     }
 }
 
